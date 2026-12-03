@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+  <defs>
+    <!-- 头部奶油色：顶部亮、底部微暗 -->
+    <radialGradient id="headBase" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#FBF7EE"/>
+      <stop offset="70%" stop-color="#F6EFE1"/>
+      <stop offset="100%" stop-color="#EADFC9"/>
+    </radialGradient>
+    <!-- 头顶石板蓝灰：中心亮、边缘深 -->
+    <radialGradient id="capGrad" cx="50%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#8CA0BC"/>
+      <stop offset="55%" stop-color="#75899F"/>
+      <stop offset="100%" stop-color="#5C6F86"/>
+    </radialGradient>
+    <!-- 眼睛光泽 -->
+    <radialGradient id="eyeGrad" cx="38%" cy="34%" r="70%">
+      <stop offset="0%" stop-color="#4A5068"/>
+      <stop offset="45%" stop-color="#2C3145"/>
+      <stop offset="100%" stop-color="#191D2B"/>
+    </radialGradient>
+    <!-- 蜡膜黄色 -->
+    <linearGradient id="cereGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7C455"/>
+      <stop offset="100%" stop-color="#E9A52F"/>
+    </linearGradient>
+    <!-- 喙：上亮下深 -->
+    <linearGradient id="beakGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5E6578"/>
+      <stop offset="100%" stop-color="#3C4252"/>
+    </linearGradient>
+    <!-- 眼周暖黄环 -->
+    <radialGradient id="ringGrad" cx="50%" cy="45%" r="60%">
+      <stop offset="78%" stop-color="#F2BC4E"/>
+      <stop offset="100%" stop-color="#DDA23A"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 头顶小羽冠（三撮呆毛） -->
+  <g fill="#5E7188">
+    <path d="M 256 38 C 270 58 275 76 270 94 C 265 108 249 108 244 94 C 239 76 244 58 256 38 Z"/>
+    <path d="M 216 52 C 233 66 241 82 239 99 C 237 111 222 113 216 101 C 208 86 208 66 216 52 Z"/>
+    <path d="M 296 52 C 304 66 305 86 297 101 C 291 113 276 111 274 99 C 272 82 280 66 296 52 Z"/>
+  </g>
+
+  <!-- 头部基底（奶油色脸颊） -->
+  <path d="M 256 92
+           C 356 92 438 154 442 260
+           C 445 332 418 402 360 432
+           C 330 448 295 454 256 454
+           C 217 454 182 448 152 432
+           C 94 402 67 332 70 260
+           C 74 154 156 92 256 92 Z"
+        fill="url(#headBase)"/>
+
+  <!-- 头顶石板蓝灰羽帽（下缘扇贝形羽毛边） -->
+  <path d="M 70 260
+           C 74 154 156 92 256 92
+           C 356 92 438 154 442 260
+           C 436 226 420 206 398 210
+           Q 376 192 352 208
+           Q 330 190 306 208
+           Q 282 190 256 208
+           Q 230 190 206 208
+           Q 182 190 160 208
+           Q 136 192 114 210
+           C 92 206 76 226 70 260 Z"
+        fill="url(#capGrad)"/>
+
+  <!-- 眼周暖黄环（隼特征） -->
+  <circle cx="172" cy="242" r="52" fill="url(#ringGrad)"/>
+  <circle cx="340" cy="242" r="52" fill="url(#ringGrad)"/>
+
+  <!-- 大眼睛 -->
+  <circle cx="172" cy="242" r="43" fill="url(#eyeGrad)"/>
+  <circle cx="340" cy="242" r="43" fill="url(#eyeGrad)"/>
+  <!-- 眼睛高光 -->
+  <circle cx="158" cy="226" r="14" fill="#FFFFFF" opacity="0.95"/>
+  <circle cx="326" cy="226" r="14" fill="#FFFFFF" opacity="0.95"/>
+  <circle cx="186" cy="260" r="6.5" fill="#FFFFFF" opacity="0.65"/>
+  <circle cx="354" cy="260" r="6.5" fill="#FFFFFF" opacity="0.65"/>
+
+  <!-- 隼髯纹（脸颊短标记，与眼环留出间隙，游隼标志） -->
+  <path d="M 145 296 Q 139 310 143 324" fill="none" stroke="#6B7A92" stroke-width="12" stroke-linecap="round" opacity="0.8"/>
+  <path d="M 367 296 Q 373 310 369 324" fill="none" stroke="#6B7A92" stroke-width="12" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- 蜡膜（黄色） -->
+  <ellipse cx="256" cy="290" rx="30" ry="13" fill="url(#cereGrad)"/>
+
+  <!-- 钩状喙 -->
+  <path d="M 232 296
+           C 230 318 238 340 250 352
+           C 252.5 355 254.2 358 254.5 362
+           C 254.7 365 257.3 365 257.5 362
+           C 257.8 358 259.5 355 262 352
+           C 274 340 282 318 280 296
+           Z"
+        fill="url(#beakGrad)"/>
+  <!-- 喙中线 -->
+  <path d="M 256 300 L 256 350" stroke="#767D92" stroke-width="3" opacity="0.5" stroke-linecap="round"/>
+
+  <!-- 微笑 -->
+  <path d="M 234 388 Q 256 401 278 388" fill="none" stroke="#C7B897" stroke-width="6" stroke-linecap="round"/>
+
+</svg>

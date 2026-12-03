@@ -1,0 +1,65 @@
+# 云服务器生产编排：MySQL/Redis 端口仅绑定本机回环，不对公网暴露
+# 无独立数据盘：/data 是系统盘上的统一数据目录（见部署手册 §2.2），集中放便于整目录打包与快照兜底
+# 内存按 2C 机型实测可用 3642MB 定死，不是按标称 4G（预算见部署手册 §3.3）：
+#   jar 0.8G + MySQL 0.55G + Redis 0.02G + 容器引擎与 OS 0.5G ≈ 1.9G，余 ~1.7G 给页缓存
+#   ——页缓存是 MySQL 缓冲池之外真正的第二层缓存，压太狠查询会直接打磁盘
+# 不显式设上限时 MySQL buffer pool 会随可用内存飘，最终被 OOM killer 杀掉的通常是数据库
+# 密码不写在本文件：放 /opt/bonded/.env（chmod 600），compose 从同目录自动读取
+# 镜像：企业机到 registry-1.docker.io 不通（实测 000），靠 /etc/docker/daemon.json 的 registry-mirrors 拉
+# 用法：上传本文件与 .env 到服务器 /opt/bonded/ 后执行 docker compose -f docker-compose.prod.yml up -d
+x-logging: &br-logging
+  driver: json-file
+  options:
+    max-size: "50m"          # 不设上限时容器 stdout 无限增长，撑的是同一块系统盘
+    max-file: "3"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: br-mysql
+    restart: unless-stopped
+    logging: *br-logging
+    ports:
+      - "127.0.0.1:3307:3306"        # 仅本机可连；如需内网其他机器访问，改为内网IP:3307:3306
+    environment:
+      MYSQL_ROOT_PASSWORD: ${BR_MYSQL_ROOT_PASSWORD}   # 值在 /opt/bonded/.env，首次部署时现生成，不入仓
+      MYSQL_DATABASE: bonded_repair
+      MYSQL_USER: ${BR_DB_USERNAME}
+      MYSQL_PASSWORD: ${BR_DB_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+08:00
+      - --lower-case-table-names=1
+      - --max-connections=200          # 每连接几 MB，上限压到 768m 后 500 会顶穿；后端 Druid maxActive 才 20，200 已够
+      - --binlog_expire_logs_seconds=604800   # binlog 30天→7天，省 1G 级空间；不做 PITR 故可缩短
+      - --innodb-buffer-pool-size=256M        # 单企业数据量 GB 级，256M 等于热数据全常驻；再大挤的是 JVM 与页缓存
+      - --performance-schema=OFF              # 省 200~400MB，本项目不做库内性能剖析，慢查询看慢日志即可
+    mem_limit: 768m                           # 超出即被杀，好过让它把 JVM 饿死；水位见部署手册 §6.4
+    memswap_limit: 768m                       # 与 mem_limit 相等 = 该容器不许用 swap：缓冲池被换出后每个查询都打盘，比直接被杀更难查
+    volumes:
+      - /data/mysql:/var/lib/mysql    # 路径可预测，便于 du 看占用与整目录迁移
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${BR_MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: br-redis
+    restart: unless-stopped
+    logging: *br-logging
+    ports:
+      - "127.0.0.1:6380:6379"        # 仅本机可连
+    command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes --maxmemory 64mb --maxmemory-policy volatile-lru   # 策略用 volatile-lru 而非 allkeys-lru——登录 token 也在 Redis，被淘汰会把在线用户踢下线。64mb 按当前在线量（个位数～十几）够用，满了看部署手册 §6.4 水位再调
+    mem_limit: 128m
+    memswap_limit: 128m                       # 同上：Redis 一旦被换出，命中延迟立刻抖动，宁可被杀也别换出
+    volumes:
+      - /data/redis:/data             # AOF
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10

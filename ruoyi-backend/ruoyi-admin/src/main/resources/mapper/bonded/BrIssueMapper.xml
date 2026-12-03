@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bonded.mapper.BrIssueMapper">
+
+    <resultMap type="BrIssue" id="IssueResult">
+        <id property="id" column="id"/>
+        <result property="issueNo" column="issue_no"/>
+        <result property="workOrderId" column="work_order_id"/>
+        <result property="workNo" column="work_no"/>
+        <result property="issueTime" column="issue_time"/>
+        <result property="docStatus" column="doc_status"/>
+        <result property="customsStatus" column="customs_status"/>
+        <result property="executeType" column="execute_type"/>
+        <result property="lastUuid" column="last_uuid"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectVo">
+        select i.id, i.issue_no, i.work_order_id, w.work_no, i.issue_time, i.doc_status, i.customs_status,
+               i.execute_type, i.last_uuid, i.remark, i.del_flag, i.create_by, i.create_time, i.update_time
+        from br_issue i
+        left join br_work_order w on w.id = i.work_order_id
+    </sql>
+
+    <select id="selectList" parameterType="BrIssue" resultMap="IssueResult">
+        <include refid="selectVo"/>
+        where i.del_flag = '0'
+        <if test="issueNo != null and issueNo != ''">AND i.issue_no like concat('%', #{issueNo}, '%')</if>
+        <if test="workNo != null and workNo != ''">AND w.work_no like concat('%', #{workNo}, '%')</if>
+        <if test="docStatus != null and docStatus != ''">AND i.doc_status = #{docStatus}</if>
+        <if test="customsStatus != null and customsStatus != ''">AND i.customs_status = #{customsStatus}</if>
+        <if test="docStatusList != null and docStatusList.size() > 0">AND i.doc_status in <foreach collection="docStatusList" item="ds" open="(" separator="," close=")">#{ds}</foreach></if>
+        <if test="customsStatusList != null and customsStatusList.size() > 0">AND i.customs_status in <foreach collection="customsStatusList" item="cs" open="(" separator="," close=")">#{cs}</foreach></if>
+        <if test="params.beginIssueTime != null and params.beginIssueTime != ''">AND i.issue_time &gt;= #{params.beginIssueTime}</if>
+        <if test="params.endIssueTime != null and params.endIssueTime != ''">AND i.issue_time &lt; date_add(#{params.endIssueTime}, interval 1 day)</if>
+        <if test="ids != null and ids.size() > 0">AND i.id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach></if>
+        order by i.id desc
+    </select>
+
+    <select id="selectById" resultMap="IssueResult">
+        <include refid="selectVo"/> where i.id = #{id} and i.del_flag = '0'
+    </select>
+
+    <select id="selectByIssueNo" resultMap="IssueResult">
+        <include refid="selectVo"/> where i.issue_no = #{issueNo} and i.del_flag = '0'
+    </select>
+
+    <insert id="insert" parameterType="BrIssue" useGeneratedKeys="true" keyProperty="id">
+        insert into br_issue (issue_no, work_order_id, issue_time, doc_status, customs_status, execute_type, remark, create_by, create_time)
+        values (#{issueNo}, #{workOrderId}, #{issueTime}, '01', '00', '1', #{remark}, #{createBy}, sysdate())
+    </insert>
+
+    <update id="update" parameterType="BrIssue">
+        update br_issue
+        <set>
+            <if test="issueNo != null and issueNo != ''">issue_no = #{issueNo},</if>
+            <if test="workOrderId != null">work_order_id = #{workOrderId},</if>
+            <if test="issueTime != null">issue_time = #{issueTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="updateDeclareResult">
+        update br_issue set update_time = sysdate(), last_uuid = #{uuid}, doc_status = #{docStatus},
+            customs_status = #{customsStatus}, execute_type = #{executeType} where id = #{id}
+    </update>
+
+    <!-- 审核抢占：条件更新，0 行=他人已在审/已生效，防并发二次入账 -->
+    <update id="claimAudit">
+        update br_issue set doc_status = '03', update_time = sysdate()
+        where id = #{id} and del_flag = '0' and doc_status <![CDATA[<=>]]> #{fromDocStatus}
+    </update>
+
+    <!-- 申报抢占：条件推进 customs_status=10，0 行=并发申报中，防镜像重复写入 -->
+    <update id="claimDeclare">
+        update br_issue set customs_status = '10', update_time = sysdate()
+        where id = #{id} and del_flag = '0' and customs_status <![CDATA[<=>]]> #{fromCustomsStatus}
+    </update>
+
+    <delete id="deleteByIds">
+        update br_issue set del_flag = '2' where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="selectItemsByIssueId" resultType="BrIssueItem">
+        select t.*, m.material_name, m.material_cd, m.version, m.calc_unit, m.is_bonded, m.g_model, m.mark_type from br_issue_item t
+        left join br_material m on m.id = t.material_id
+        where t.issue_id = #{issueId}
+    </select>
+
+    <!-- 导出用：按单据 id 集合批查明细（物料档案快照已在 selectVo 内） -->
+    <select id="selectItemsForExport" resultType="BrIssueItem">
+        select t.*, m.material_name, m.material_cd, m.version, m.calc_unit, m.is_bonded, m.g_model, m.mark_type
+        from br_issue_item t
+        left join br_material m on m.id = t.material_id
+        where t.issue_id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach>
+        order by t.issue_id, t.id
+    </select>
+
+    <insert id="insertItem" parameterType="BrIssueItem" useGeneratedKeys="true" keyProperty="id">
+        insert into br_issue_item (issue_id, material_id, goods_source_type, goods_source_no, issue_qty, price)
+        values (#{issueId}, #{materialId}, #{goodsSourceType}, #{goodsSourceNo}, #{issueQty}, #{price})
+    </insert>
+
+    <delete id="deleteItemsByIssueId">
+        delete from br_issue_item where issue_id = #{issueId}
+    </delete>
+
+    <!-- 按issueNo查询（含软删除行） -->
+    <select id="selectByIssueNoAny" resultMap="IssueResult">
+        <include refid="selectVo"/> where i.issue_no = #{issueNo}
+    </select>
+
+    <!-- 按前缀查最大发料单号（自动编号流水用，含逻辑删除行避免流水撞号） -->
+    <select id="selectMaxIssueNoByPrefix" parameterType="String" resultType="String">
+        select max(i.issue_no) from br_issue i
+        where i.issue_no like concat(#{prefix}, '%')
+    </select>
+
+    <!-- 删除拦截：未删除发料单明细按来源单号引用数（type=g 入库清单/i 工单收料） -->
+    <select id="countGoodsSourceRef" resultType="int">
+        select count(*) from br_issue_item t
+        join br_issue h on h.id = t.issue_id and h.del_flag = '0'
+        where t.goods_source_type = #{type} and t.goods_source_no = #{no}
+    </select>
+</mapper>

@@ -1,0 +1,243 @@
+/**
+ * 现代化视觉精修（全局 design tokens + 组件触感）— 阶段 1/2/3 落地
+ * 设计方向：专业企业蓝、克制阴影、统一圆角、轻量过渡、完整暗黑适配
+ * 令牌刻度：间距 4/8/12/16/24/32 · 圆角 4/6/10/12 · 字号 12/13/14/15/22
+ */
+
+:root {
+  /* 页面基底令牌（业务代码统一引用 var(--br-*)，禁止写死 hex） */
+  --br-bg: #f6f8fb;
+  --br-card: #ffffff;
+  --br-border: #e8ecf1;
+  --br-text: #1e293b;
+  --br-hover: #f1f5f9;
+  /* muted 文本对比度：#f6f8fb 底上 4.47:1 不达 AA，收深一档后 5.1:1（白底 5.4:1） */
+  --br-muted: #5c6b80;
+
+  /* 主色令牌：--br-primary 为「填充」基色（实心按钮/开关/进度条，明暗同值）；
+     --br-primary-text 为「文字/图标」用主色（链接、文字按钮、状态 tag 文字）——
+     填充与文字对亮度要求互斥（白字要底暗、暗底要字亮），明色两者同值，
+     暗色由 utils/theme.js 运行时把 --br-primary-text 向白提亮至暗底 ≥4.5:1 */
+  --br-primary: #2563eb;
+  --br-primary-text: #2563eb;
+
+  /* light tag / 浅底徽标文字的加深档（R5）：底色仍取 EP *-light-9，仅文字加深达 AA；
+     暗色回落 EP 基色（见 html.dark 块）。StatusHelp 徽标与申报看板图例共用本组令牌，
+     保证全站浅底色字与 el-tag 同源 */
+  --br-tag-text-primary: #1d4ed8;
+  --br-tag-text-success: #15803d;
+  --br-tag-text-warning: #b45309;
+  --br-tag-text-danger: #c0322a;
+  --br-tag-text-info: #4b5563;
+
+  /* View Transition 明暗切换的背板底色（transition.scss 引用，此前未定义、切换瞬间背板透明）。
+     命名沿用既有规则：--bg-color = 当前模式底色，--bg-color-dark = 切换目标模式的底色 */
+  --bg-color: var(--br-bg);
+  --bg-color-dark: #101418;
+
+  /* 间距刻度 */
+  --br-space-1: 4px;
+  --br-space-2: 8px;
+  --br-space-3: 12px;
+  --br-space-4: 16px;
+  --br-space-5: 24px;
+  --br-space-6: 32px;
+
+  /* 圆角刻度 */
+  --br-radius-sm: 4px;
+  --br-radius-base: 6px;
+  --br-radius-lg: 10px;
+  --br-radius-xl: 12px;
+
+  /* Element Plus 令牌微调 */
+  --el-border-radius-base: 6px;
+  --el-border-radius-small: 4px;
+  --el-font-size-base: 14px;
+}
+
+html.dark {
+  --br-bg: #101418;
+  --br-card: #1a1f26;
+  --br-border: #2b2f36;
+  --br-text: #e5e7eb;
+  --br-muted: #9ca3af;
+  --br-hover: #232a33;
+
+  /* 主色：填充不变（蓝底白字 5.17:1）；文字换提亮档（theme.js 运行时覆写，此为免 JS 回退值） */
+  --br-primary: #2563eb;
+  --br-primary-text: #6692f1;
+  /* 徽标文字：暗色浅底（EP *-light-9 向暗底混）上，success/warning/danger/info 基色即达标；
+     primary 基色 #2563EB 偏暗（3.2:1），与 el-tag 同样走提亮档 */
+  --br-tag-text-primary: var(--br-primary-text);
+  --br-tag-text-success: var(--el-color-success);
+  --br-tag-text-warning: var(--el-color-warning);
+  --br-tag-text-danger: var(--el-color-danger);
+  --br-tag-text-info: var(--el-color-info);
+
+  --bg-color: var(--br-bg);
+  --bg-color-dark: #f6f8fb;
+}
+
+/* ---------- 内容区基底 ---------- */
+.app-main {
+  background: var(--br-bg);
+}
+
+/* 标准页面容器（bonded 模块使用的 .p2） */
+.p2 {
+  padding: var(--br-space-4);
+}
+
+.app-container {
+  padding: var(--br-space-4);
+}
+
+/* ---------- 表格：统一卡片化骨架 ---------- */
+.el-table {
+  --el-table-header-bg-color: var(--br-hover);
+  --el-table-header-text-color: var(--br-muted);
+  --el-table-border-color: var(--br-border);
+
+  border-radius: var(--br-radius-lg);
+  border: 1px solid var(--br-border);
+  overflow: hidden;
+
+  th.el-table__cell {
+    font-weight: 600;
+  }
+
+  .el-table__row {
+    transition: background-color .15s ease;
+  }
+}
+
+/* ---------- 数值列：等宽数字（对齐由列属性 align="center" 决定，20261129 定案全列居中） ---------- */
+.el-table .num-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 搜索/工具行间距统一 */
+.el-form--inline .el-form-item {
+  margin-right: var(--br-space-3);
+  margin-bottom: var(--br-space-3);
+}
+
+.mb8 {
+  margin-bottom: var(--br-space-3) !important;
+}
+
+/* 分页间距 */
+.el-pagination {
+  padding: var(--br-space-3) 0;
+}
+
+/* 表单/详情页卡片页头：标题 + 返回按钮 */
+.card-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 卡头标题（表单页与详情页统一） */
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--br-text);
+}
+
+/* ---------- 卡片 ---------- */
+.el-card {
+  --el-card-border-radius: var(--br-radius-xl);
+  transition: box-shadow .2s ease;
+}
+
+/* ---------- 按钮 ---------- */
+/* 悬停/按压不做位移动效：密集工具栏整排上浮与克制动效方向相悖，transition 收窄到颜色相关 */
+.el-button {
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+
+/* ---------- 对话框 / 抽屉 ---------- */
+.el-dialog {
+  border-radius: var(--br-radius-xl);
+
+  .el-dialog__header {
+    border-bottom: 1px solid var(--br-border);
+    margin-right: 0;
+    padding-bottom: 14px;
+  }
+}
+
+/* 业务弹窗统一规范：宽度不超视口、内容超出时弹窗内部滚动而非撑高页面
+   （el-dialog 宽度写在行内自定义属性 --el-dialog-width 上，此处取 min 收敛） */
+.br-dialog {
+  width: min(var(--el-dialog-width, 50%), 92vw);
+
+  .el-dialog__body {
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+}
+
+.el-drawer {
+  .el-drawer__header {
+    border-bottom: 1px solid var(--br-border);
+    margin-bottom: 0;
+    padding-bottom: 14px;
+  }
+}
+
+/* ---------- 输入 / 下拉 ---------- */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  transition: box-shadow .2s ease;
+}
+
+/* ---------- 标签 ---------- */
+.el-tag {
+  border-radius: var(--br-radius-sm);
+}
+
+/* 状态 tag 文字加深（R5，全站生效）：light/plain tag 底色与边框不动，仅文字加深达 AA。
+   暗色不覆盖——EP 官方暗色 tag 文字即基色，在暗色浅底上已达标 */
+html:not(.dark) {
+  .el-tag.el-tag--light.el-tag--primary,
+  .el-tag.el-tag--plain.el-tag--primary { --el-tag-text-color: var(--br-tag-text-primary); }
+
+  .el-tag.el-tag--light.el-tag--success,
+  .el-tag.el-tag--plain.el-tag--success { --el-tag-text-color: var(--br-tag-text-success); }
+
+  .el-tag.el-tag--light.el-tag--warning,
+  .el-tag.el-tag--plain.el-tag--warning { --el-tag-text-color: var(--br-tag-text-warning); }
+
+  .el-tag.el-tag--light.el-tag--danger,
+  .el-tag.el-tag--plain.el-tag--danger { --el-tag-text-color: var(--br-tag-text-danger); }
+
+  .el-tag.el-tag--light.el-tag--info,
+  .el-tag.el-tag--plain.el-tag--info { --el-tag-text-color: var(--br-tag-text-info); }
+}
+
+/* ---------- 顶部路由进度条：随主色（模板默认绿 #29d 属遗留杂色） ---------- */
+#nprogress .bar {
+  background: var(--br-primary-text) !important;
+  box-shadow: 0 0 10px var(--br-primary-text);
+}
+
+#nprogress .peg {
+  box-shadow: 0 0 10px var(--br-primary-text), 0 0 5px var(--br-primary-text) !important;
+}
+
+/* ---------- 无障碍：键盘焦点可见 ---------- */
+.el-button:focus-visible,
+.el-link:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- 动效降级 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .el-card {
+    transition: none !important;
+  }
+}

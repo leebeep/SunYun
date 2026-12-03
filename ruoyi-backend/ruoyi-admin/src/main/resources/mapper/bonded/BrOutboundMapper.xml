@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bonded.mapper.BrOutboundMapper">
+    <resultMap type="BrOutbound" id="OutboundResult">
+        <id property="id" column="id"/>
+        <result property="outboundNo" column="outbound_no"/>
+        <result property="relaEntNm" column="rela_ent_nm"/>
+        <result property="busiType" column="busi_type"/>
+        <result property="busiFormNum" column="busi_form_num"/>
+        <result property="relaCustomsFormType" column="rela_customs_form_type"/>
+        <result property="relaCustomsFormNum" column="rela_customs_form_num"/>
+        <result property="calculatingRecordNo" column="calculating_record_no"/>
+        <result property="inOutTime" column="in_out_time"/>
+        <result property="docStatus" column="doc_status"/>
+        <result property="customsStatus" column="customs_status"/>
+        <result property="executeType" column="execute_type"/>
+        <result property="lastUuid" column="last_uuid"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <sql id="selectVo">select id, outbound_no, rela_ent_nm, busi_type, busi_form_num, rela_customs_form_type, rela_customs_form_num, calculating_record_no, in_out_time, doc_status, customs_status, execute_type, last_uuid, remark, del_flag, create_by, create_time, update_time from br_outbound</sql>
+    <select id="selectList" parameterType="BrOutbound" resultMap="OutboundResult">
+        <include refid="selectVo"/>
+        where del_flag = '0'
+        <if test="outboundNo != null and outboundNo != ''">AND outbound_no like concat('%', #{outboundNo}, '%')</if>
+        <if test="busiType != null and busiType != ''">AND busi_type = #{busiType}</if>
+        <if test="docStatus != null and docStatus != ''">AND doc_status = #{docStatus}</if>
+        <if test="customsStatus != null and customsStatus != ''">AND customs_status = #{customsStatus}</if>
+        <if test="busiTypeList != null and busiTypeList.size() > 0">AND busi_type in <foreach collection="busiTypeList" item="bt" open="(" separator="," close=")">#{bt}</foreach></if>
+        <if test="docStatusList != null and docStatusList.size() > 0">AND doc_status in <foreach collection="docStatusList" item="ds" open="(" separator="," close=")">#{ds}</foreach></if>
+        <if test="customsStatusList != null and customsStatusList.size() > 0">AND customs_status in <foreach collection="customsStatusList" item="cs" open="(" separator="," close=")">#{cs}</foreach></if>
+        <if test="params.beginOutTime != null and params.beginOutTime != ''">AND in_out_time &gt;= #{params.beginOutTime}</if>
+        <if test="params.endOutTime != null and params.endOutTime != ''">AND in_out_time &lt; date_add(#{params.endOutTime}, interval 1 day)</if>
+        <if test="ids != null and ids.size() > 0">AND id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach></if>
+        order by id desc
+    </select>
+    <select id="selectById" resultMap="OutboundResult"><include refid="selectVo"/> where id = #{id} and del_flag = '0'</select>
+    <select id="selectByOutboundNo" resultMap="OutboundResult"><include refid="selectVo"/> where outbound_no = #{outboundNo} and del_flag = '0'</select>
+
+    <!-- 按前缀查最大出库单号（自动编号流水用，含逻辑删除行避免流水撞号） -->
+    <select id="selectMaxOutboundNoByPrefix" parameterType="String" resultType="String">
+        select max(outbound_no) from br_outbound
+        where outbound_no like concat(#{prefix}, '%')
+    </select>
+    <insert id="insert" parameterType="BrOutbound" useGeneratedKeys="true" keyProperty="id">
+        insert into br_outbound (outbound_no, rela_ent_nm, busi_type, busi_form_num, rela_customs_form_type, rela_customs_form_num, calculating_record_no, in_out_time, doc_status, customs_status, execute_type, remark, create_by, create_time)
+        values (#{outboundNo}, #{relaEntNm}, #{busiType}, #{busiFormNum}, #{relaCustomsFormType}, #{relaCustomsFormNum}, #{calculatingRecordNo}, #{inOutTime}, '01', '00', '1', #{remark}, #{createBy}, sysdate())
+    </insert>
+    <update id="update" parameterType="BrOutbound">
+        update br_outbound
+        <set>
+            <if test="outboundNo != null and outboundNo != ''">outbound_no = #{outboundNo},</if>
+            <if test="relaEntNm != null">rela_ent_nm = #{relaEntNm},</if>
+            <if test="busiType != null and busiType != ''">busi_type = #{busiType},</if>
+            <if test="busiFormNum != null">busi_form_num = #{busiFormNum},</if>
+            <if test="relaCustomsFormType != null and relaCustomsFormType != ''">rela_customs_form_type = #{relaCustomsFormType},</if>
+            <if test="relaCustomsFormNum != null">rela_customs_form_num = #{relaCustomsFormNum},</if>
+            <if test="calculatingRecordNo != null">calculating_record_no = #{calculatingRecordNo},</if>
+            <if test="inOutTime != null">in_out_time = #{inOutTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_by = #{updateBy}, update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+    <update id="updateDeclareResult">
+        update br_outbound set update_time = sysdate(), last_uuid = #{uuid}, doc_status = #{docStatus}, customs_status = #{customsStatus}, execute_type = #{executeType} where id = #{id}
+    </update>
+
+    <!-- 审核抢占：条件更新，0 行=他人已在审/已生效，防并发二次入账 -->
+    <update id="claimAudit">
+        update br_outbound set doc_status = '03', update_time = sysdate()
+        where id = #{id} and del_flag = '0' and doc_status <![CDATA[<=>]]> #{fromDocStatus}
+    </update>
+
+    <!-- 申报抢占：条件推进 customs_status=10，0 行=并发申报中，防镜像重复写入 -->
+    <update id="claimDeclare">
+        update br_outbound set customs_status = '10', update_time = sysdate()
+        where id = #{id} and del_flag = '0' and customs_status <![CDATA[<=>]]> #{fromCustomsStatus}
+    </update>
+    <delete id="deleteByIds">
+        update br_outbound set del_flag = '2' where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+    <select id="selectItemsByOutboundId" resultType="BrOutboundItem">
+        select t.*, m.material_name, m.material_cd, m.version, m.calc_unit, m.is_bonded, m.g_model, m.mark_type from br_outbound_item t left join br_material m on m.id = t.material_id where t.outbound_id = #{outboundId}
+    </select>
+    <!-- 导出用：按单据 id 集合批查明细 -->
+    <select id="selectItemsForExport" resultType="BrOutboundItem">
+        select t.*, m.material_name, m.material_cd, m.version, m.calc_unit, m.is_bonded, m.g_model, m.mark_type
+        from br_outbound_item t left join br_material m on m.id = t.material_id
+        where t.outbound_id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach>
+        order by t.outbound_id, t.id
+    </select>
+    <insert id="insertItem" parameterType="BrOutboundItem" useGeneratedKeys="true" keyProperty="id">
+        insert into br_outbound_item (outbound_id, material_id, delivery_cnt, price, currency, specifications_models, goods_source_type, goods_source_no, busi_desc)
+        values (#{outboundId}, #{materialId}, #{deliveryCnt}, #{price}, #{currency}, #{specificationsModels}, #{goodsSourceType}, #{goodsSourceNo}, #{busiDesc})
+    </insert>
+    <delete id="deleteItemsByOutboundId">delete from br_outbound_item where outbound_id = #{outboundId}</delete>
+
+    <!-- 含软删除行查询 -->
+    <select id="selectByOutboundNoAny" resultMap="OutboundResult">
+        <include refid="selectVo"/> where outbound_no = #{outboundNo}
+    </select>
+
+    <!-- 删除拦截：未删除出库单明细按来源单号引用数（type=g 入库清单/i 工单收料） -->
+    <select id="countGoodsSourceRef" resultType="int">
+        select count(*) from br_outbound_item t
+        join br_outbound h on h.id = t.outbound_id and h.del_flag = '0'
+        where t.goods_source_type = #{type} and t.goods_source_no = #{no}
+    </select>
+</mapper>

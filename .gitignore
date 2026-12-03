@@ -1,0 +1,59 @@
+# ===== Java / Maven =====
+target/
+*.class
+*.jar
+# 允许随源码提交的本地依赖 jar（如 ruoyi-admin/lib/*.jar）
+!**/lib/*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+replay_pid*
+
+# ===== Node / Vite（ruoyi-frontend） =====
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ===== 运行日志 =====
+logs/
+*.log
+
+# ===== IDE / 编辑器 =====
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+!.vscode/settings.json
+!.vscode/launch.json
+.classpath
+.project
+.settings/
+
+# ===== 工具 / 会话 =====
+.codebuddy/
+.playwright-cli/
+.git_backup/
+
+# ===== 操作系统 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# ===== 其他临时文件 =====
+*.tmp
+*.bak
+*.swp
+*~
+
+# 每企业差异配置（OSS bucket/endpoint、MYSQL_PASS 覆盖），只在服务器上存在，绝不入库
+deploy/backup.conf
+# 隧道一键包产物：zip 内含私钥，绝不入库
+deploy/tunnel/dist/

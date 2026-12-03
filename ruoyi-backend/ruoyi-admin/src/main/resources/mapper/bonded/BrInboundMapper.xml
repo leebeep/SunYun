@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bonded.mapper.BrInboundMapper">
+
+    <resultMap type="BrInbound" id="InboundResult">
+        <id property="id" column="id"/>
+        <result property="inboundNo" column="inbound_no"/>
+        <result property="relaEntNm" column="rela_ent_nm"/>
+        <result property="busiType" column="busi_type"/>
+        <result property="relaCustomsFormType" column="rela_customs_form_type"/>
+        <result property="relaCustomsFormNum" column="rela_customs_form_num"/>
+        <result property="inOutTime" column="in_out_time"/>
+        <result property="docStatus" column="doc_status"/>
+        <result property="customsStatus" column="customs_status"/>
+        <result property="executeType" column="execute_type"/>
+        <result property="lastUuid" column="last_uuid"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectVo">
+        select id, inbound_no, rela_ent_nm, busi_type, rela_customs_form_type, rela_customs_form_num,
+               in_out_time, doc_status, customs_status, execute_type, last_uuid, remark, del_flag, create_by, create_time, update_time
+        from br_inbound
+    </sql>
+
+    <select id="selectList" parameterType="BrInbound" resultMap="InboundResult">
+        <include refid="selectVo"/>
+        where del_flag = '0'
+        <if test="inboundNo != null and inboundNo != ''">AND inbound_no like concat('%', #{inboundNo}, '%')</if>
+        <if test="busiType != null and busiType != ''">AND busi_type = #{busiType}</if>
+        <if test="relaCustomsFormType != null and relaCustomsFormType != ''">AND rela_customs_form_type = #{relaCustomsFormType}</if>
+        <if test="docStatus != null and docStatus != ''">AND doc_status = #{docStatus}</if>
+        <if test="customsStatus != null and customsStatus != ''">AND customs_status = #{customsStatus}</if>
+        <if test="busiTypeList != null and busiTypeList.size() > 0">AND busi_type in <foreach collection="busiTypeList" item="bt" open="(" separator="," close=")">#{bt}</foreach></if>
+        <if test="relaCustomsFormTypeList != null and relaCustomsFormTypeList.size() > 0">AND rela_customs_form_type in <foreach collection="relaCustomsFormTypeList" item="rt" open="(" separator="," close=")">#{rt}</foreach></if>
+        <if test="docStatusList != null and docStatusList.size() > 0">AND doc_status in <foreach collection="docStatusList" item="ds" open="(" separator="," close=")">#{ds}</foreach></if>
+        <if test="customsStatusList != null and customsStatusList.size() > 0">AND customs_status in <foreach collection="customsStatusList" item="cs" open="(" separator="," close=")">#{cs}</foreach></if>
+        <if test="params.beginInoutTime != null and params.beginInoutTime != ''">AND in_out_time &gt;= #{params.beginInoutTime}</if>
+        <if test="params.endInoutTime != null and params.endInoutTime != ''">AND in_out_time &lt; date_add(#{params.endInoutTime}, interval 1 day)</if>
+        <if test="ids != null and ids.size() > 0">AND id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach></if>
+        order by id desc
+    </select>
+
+    <select id="selectById" resultMap="InboundResult">
+        <include refid="selectVo"/> where id = #{id} and del_flag = '0'
+    </select>
+
+    <select id="selectByInboundNo" resultMap="InboundResult">
+        <include refid="selectVo"/> where inbound_no = #{inboundNo} and del_flag = '0'
+    </select>
+
+    <insert id="insert" parameterType="BrInbound" useGeneratedKeys="true" keyProperty="id">
+        insert into br_inbound (inbound_no, rela_ent_nm, busi_type, rela_customs_form_type, rela_customs_form_num,
+            in_out_time, doc_status, customs_status, execute_type, remark, create_by, create_time)
+        values (#{inboundNo}, #{relaEntNm}, #{busiType}, #{relaCustomsFormType}, #{relaCustomsFormNum},
+            #{inOutTime}, '01', '00', '1', #{remark}, #{createBy}, sysdate())
+    </insert>
+
+    <update id="update" parameterType="BrInbound">
+        update br_inbound
+        <set>
+            <if test="inboundNo != null and inboundNo != ''">inbound_no = #{inboundNo},</if>
+            <if test="relaEntNm != null">rela_ent_nm = #{relaEntNm},</if>
+            <if test="busiType != null and busiType != ''">busi_type = #{busiType},</if>
+            <if test="relaCustomsFormType != null and relaCustomsFormType != ''">rela_customs_form_type = #{relaCustomsFormType},</if>
+            <if test="relaCustomsFormNum != null">rela_customs_form_num = #{relaCustomsFormNum},</if>
+            <if test="inOutTime != null">in_out_time = #{inOutTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="updateDeclareResult">
+        update br_inbound set update_time = sysdate(), last_uuid = #{uuid}, doc_status = #{docStatus},
+            customs_status = #{customsStatus}, execute_type = #{executeType} where id = #{id}
+    </update>
+
+    <!-- 审核抢占：条件更新，0 行=他人已在审/已生效，防并发二次入账（<=> 为空值安全等值） -->
+    <update id="claimAudit">
+        update br_inbound set doc_status = '03', update_time = sysdate()
+        where id = #{id} and del_flag = '0' and doc_status <![CDATA[<=>]]> #{fromDocStatus}
+    </update>
+
+    <!-- 申报抢占：条件推进 customs_status=10，0 行=并发申报中，防镜像重复写入 -->
+    <update id="claimDeclare">
+        update br_inbound set customs_status = '10', update_time = sysdate()
+        where id = #{id} and del_flag = '0' and customs_status <![CDATA[<=>]]> #{fromCustomsStatus}
+    </update>
+
+    <delete id="deleteByIds">
+        update br_inbound set del_flag = '2' where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="selectItemsByInboundId" resultType="BrInboundItem">
+        select i.*, m.material_name, m.material_cd, m.calc_unit, m.unit1, m.unit2, m.mark_type, m.is_bonded from br_inbound_item i
+        left join br_material m on m.id = i.material_id
+        where i.inbound_id = #{inboundId}
+    </select>
+
+    <!-- 导出用：按单据 id 集合批查明细，避免逐单 N+1；额外带出物料档案快照（版本号/料件成品标志/HS 编码与名称/规格型号） -->
+    <select id="selectItemsForExport" resultType="BrInboundItem">
+        select i.*, m.material_name, m.material_cd, m.version, m.calc_unit, m.unit1, m.unit2, m.mark_type, m.is_bonded,
+               m.g_type, m.g_model, m.code_ts, m.g_name
+        from br_inbound_item i
+        left join br_material m on m.id = i.material_id
+        where i.inbound_id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach>
+        order by i.inbound_id, i.id
+    </select>
+
+    <insert id="insertItem" parameterType="BrInboundItem" useGeneratedKeys="true" keyProperty="id">
+        insert into br_inbound_item (inbound_id, material_id, storage_cnt, price, currency, unit1_num, unit2_num,
+            brand_type, trade_mode_cd, arriving_country_code, end_country_code, specifications_models,
+            goods_source_type, goods_source_no, busi_desc, busi_form_num)
+        values (#{inboundId}, #{materialId}, #{storageCnt}, #{price}, #{currency}, #{unit1Num}, #{unit2Num},
+            #{brandType}, #{tradeModeCd}, #{arrivingCountryCode}, #{endCountryCode}, #{specificationsModels},
+            #{goodsSourceType}, #{goodsSourceNo}, #{busiDesc}, #{busiFormNum})
+    </insert>
+
+    <delete id="deleteItemsByInboundId">
+        delete from br_inbound_item where inbound_id = #{inboundId}
+    </delete>
+
+    <!-- 含软删除行查询 -->
+    <select id="selectByInboundNoAny" resultMap="InboundResult">
+        <include refid="selectVo"/> where inbound_no = #{inboundNo}
+    </select>
+
+    <!-- 按前缀查最大入库单号（自动编号流水用，含逻辑删除行避免流水撞号） -->
+    <select id="selectMaxInboundNoByPrefix" parameterType="String" resultType="String">
+        select max(inbound_no) from br_inbound
+        where inbound_no like concat(#{prefix}, '%')
+    </select>
+</mapper>

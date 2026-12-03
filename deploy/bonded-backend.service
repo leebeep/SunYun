@@ -1,0 +1,30 @@
+# 保税维修平台后端 systemd 服务
+# 安装：cp deploy/bonded-backend.service /etc/systemd/system/ && systemctl daemon-reload
+# 启动：systemctl enable --now bonded-backend
+# 日志：journalctl -u bonded-backend -f
+
+[Unit]
+Description=Bonded Repair Platform Backend (ruoyi-admin)
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+# 建议专用运行用户；使用 root 时删除 User 行即可
+# User=bonded
+WorkingDirectory=/opt/bonded/backend
+# 库/Redis/Druid 的口令只在这一个文件里（600 权限），与 docker-compose 共用同一份
+# 变量名对应 application-druid.yml 的 ${BR_DB_*} 与 application.yml 的 ${REDIS_PASSWORD}
+# 不设这一行不会报错——jar 会静默用 yml 里的开发默认值连不上库，排查时先看这里
+EnvironmentFile=/opt/bonded/.env
+# 堆 512m 是按企业机实测可用 3642MB（标称 4G，内核只给到 3.5G）定的整机预算，见部署手册 §3.3：
+# JVM 实际 RSS ≈ 堆 512 + Metaspace 150~180 + 线程栈与代码缓存 ≈ 0.8G，与 MySQL(0.55G)/Redis(0.02G)/
+# 容器引擎与系统(0.5G) 相加约 1.9G，余 1.7G 留给页缓存——MySQL 缓冲池之外的热数据全靠它。
+# 旧值 -Xms384m -Xmx768m 配合 MySQL mem_limit 1280m 时，三者上限相加已顶到 3.2G，峰值先倒下的是数据库
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -XX:MetaspaceSize=128m -XX:MaxMetaspaceSize=256m -Duser.timezone=Asia/Shanghai -jar /opt/bonded/backend/ruoyi-admin.jar
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target

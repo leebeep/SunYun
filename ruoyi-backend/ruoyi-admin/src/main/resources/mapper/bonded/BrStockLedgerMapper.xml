@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bonded.mapper.BrStockLedgerMapper">
+
+    <resultMap type="BrStockLedger" id="LedgerResult">
+        <id property="id" column="id"/>
+        <result property="materialId" column="material_id"/>
+        <result property="materialName" column="material_name"/>
+        <result property="materialCd" column="material_cd"/>
+        <result property="isBonded" column="is_bonded"/>
+        <result property="gModel" column="g_model"/>
+        <result property="codeTs" column="code_ts"/>
+        <result property="stockDays" column="stock_days"/>
+        <result property="markType" column="mark_type"/>
+        <result property="bizType" column="biz_type"/>
+        <result property="bizTable" column="biz_table"/>
+        <result property="bizId" column="biz_id"/>
+        <result property="bizNo" column="biz_no"/>
+        <result property="goodsSourceType" column="goods_source_type"/>
+        <result property="goodsSourceNo" column="goods_source_no"/>
+        <result property="workNo" column="work_no"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qty" column="qty"/>
+        <result property="balance" column="balance"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="BrStockLedger" useGeneratedKeys="true" keyProperty="id">
+        insert into br_stock_ledger (material_id, mark_type, biz_type, biz_table, biz_id, biz_no, goods_source_type, goods_source_no, work_no, batch_no, qty, balance, create_time)
+        values (#{materialId}, #{markType}, #{bizType}, #{bizTable}, #{bizId}, #{bizNo}, #{goodsSourceType}, #{goodsSourceNo}, #{workNo}, #{batchNo}, #{qty}, #{balance}, sysdate())
+    </insert>
+
+    <select id="selectBalance" parameterType="Long" resultType="java.math.BigDecimal">
+        select ifnull((select balance from br_stock_ledger where material_id = #{materialId} order by id desc limit 1), 0)
+    </select>
+
+    <select id="selectSourceBalance" resultType="java.math.BigDecimal">
+        select ifnull(sum(qty), 0) from br_stock_ledger
+        where material_id = #{materialId} and goods_source_type = #{goodsSourceType} and goods_source_no = #{goodsSourceNo}
+    </select>
+
+    <select id="selectList" parameterType="BrStockLedger" resultMap="LedgerResult">
+        select l.*, m.material_name, m.material_cd, m.is_bonded, m.g_model, m.code_ts,
+               (select round(timestampdiff(hour, min(l2.create_time), now()) / 24, 1)
+                from br_stock_ledger l2 where l2.material_id = l.material_id) as stock_days
+        from br_stock_ledger l
+        left join br_material m on m.id = l.material_id
+        <where>
+            <if test="materialId != null">AND l.material_id = #{materialId}</if>
+            <if test="materialCd != null and materialCd != ''">AND m.material_cd like concat('%', #{materialCd}, '%')</if>
+            <if test="materialName != null and materialName != ''">AND m.material_name like concat('%', #{materialName}, '%')</if>
+            <if test="gModel != null and gModel != ''">AND m.g_model like concat('%', #{gModel}, '%')</if>
+            <if test="codeTs != null and codeTs != ''">AND m.code_ts like concat('%', #{codeTs}, '%')</if>
+            <if test="markType != null and markType != ''">AND l.mark_type = #{markType}</if>
+            <if test="markTypeList != null and markTypeList.size() > 0">AND l.mark_type in <foreach collection="markTypeList" item="mt" open="(" separator="," close=")">#{mt}</foreach></if>
+            <if test="isBondedList != null and isBondedList.size() > 0">AND m.is_bonded in <foreach collection="isBondedList" item="ib" open="(" separator="," close=")">#{ib}</foreach></if>
+            <if test="bizType != null and bizType != ''">AND l.biz_type = #{bizType}</if>
+            <if test="bizNo != null and bizNo != ''">AND l.biz_no like concat('%', #{bizNo}, '%')</if>
+            <if test="workNo != null and workNo != ''">AND l.work_no = #{workNo}</if>
+            <if test="batchNo != null and batchNo != ''">AND l.batch_no = #{batchNo}</if>
+            <if test="beginTime != null">AND l.create_time &gt;= #{beginTime}</if>
+            <if test="endTime != null">AND l.create_time &lt; date_add(#{endTime}, interval 1 day)</if>
+        </where>
+        <!-- 物料库存详情（按 materialId 过滤）按发生时间正序展示；台账列表页保持最新在前 -->
+        <choose>
+            <when test="materialId != null">order by l.id asc</when>
+            <otherwise>order by l.id desc</otherwise>
+        </choose>
+    </select>
+
+    <select id="selectByBiz" resultMap="LedgerResult">
+        select l.*, m.material_name, m.material_cd, m.is_bonded, m.g_model, m.code_ts from br_stock_ledger l
+        left join br_material m on m.id = l.material_id
+        where l.biz_table = #{bizTable} and l.biz_id = #{bizId}
+        order by l.id
+    </select>
+
+    <resultMap type="StockReconcileRow" id="ReconcileResult">
+        <result property="markType" column="mark_type"/>
+        <result property="inQty" column="in_qty"/>
+        <result property="issueQty" column="issue_qty"/>
+        <result property="rcvQty" column="rcv_qty"/>
+        <result property="outQty" column="out_qty"/>
+        <result property="balance" column="balance"/>
+    </resultMap>
+
+    <select id="selectMarkTypeSummary" resultMap="ReconcileResult">
+        select mark_type,
+            sum(case when biz_type = 'IN' then qty else 0 end)    as in_qty,
+            sum(case when biz_type = 'ISSUE' then qty else 0 end) as issue_qty,
+            sum(case when biz_type = 'RCV' then qty else 0 end)   as rcv_qty,
+            sum(case when biz_type = 'OUT' then qty else 0 end)   as out_qty,
+            sum(qty) as balance
+        from br_stock_ledger
+        <where>
+            <if test="batchNo != null and batchNo != ''">AND batch_no = #{batchNo}</if>
+            <if test="workNo != null and workNo != ''">AND work_no = #{workNo}</if>
+        </where>
+        group by mark_type
+    </select>
+</mapper>

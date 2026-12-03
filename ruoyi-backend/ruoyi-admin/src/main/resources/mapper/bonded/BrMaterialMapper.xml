@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bonded.mapper.BrMaterialMapper">
+
+    <resultMap type="BrMaterial" id="BrMaterialResult">
+        <id property="id" column="id"/>
+        <result property="materialCd" column="material_cd"/>
+        <result property="version" column="version"/>
+        <result property="calcUnit" column="calc_unit"/>
+        <result property="materialName" column="material_name"/>
+        <result property="markType" column="mark_type"/>
+        <result property="gType" column="g_type"/>
+        <result property="isBonded" column="is_bonded"/>
+        <result property="codeTs" column="code_ts"/>
+        <result property="gName" column="g_name"/>
+        <result property="gModel" column="g_model"/>
+        <result property="unit1" column="unit1"/>
+        <result property="unit2" column="unit2"/>
+        <result property="dutyMode" column="duty_mode"/>
+        <result property="totalGrossWt" column="total_gross_wt"/>
+        <result property="totalNetWt" column="total_net_wt"/>
+        <result property="declareStatus" column="declare_status"/>
+        <result property="uuid" column="uuid"/>
+        <result property="customsStatus" column="customs_status"/>
+        <result property="executeType" column="execute_type"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <!-- 按前缀查最大物料编号（自动编号流水用；不过滤 del_flag——软删记录仍占用 uk_biz 唯一键，编号不可复用） -->
+    <select id="selectMaxMaterialCdByPrefix" parameterType="String" resultType="String">
+        select max(material_cd) from br_material
+        where material_cd like concat(#{prefix}, '%')
+    </select>
+
+    <sql id="selectVo">
+        select id, material_cd, version, calc_unit, material_name, mark_type, g_type, is_bonded, code_ts, g_name,
+               g_model, unit1, unit2, duty_mode, total_gross_wt, total_net_wt, declare_status, uuid,
+               customs_status, execute_type, remark, del_flag, create_by, create_time, update_by, update_time
+        from br_material
+    </sql>
+
+    <select id="selectBrMaterialList" parameterType="BrMaterial" resultMap="BrMaterialResult">
+        <include refid="selectVo"/>
+        where del_flag = '0'
+        <if test="materialCd != null and materialCd != ''">AND material_cd like concat('%', #{materialCd}, '%')</if>
+        <if test="materialName != null and materialName != ''">AND material_name like concat('%', #{materialName}, '%')</if>
+        <if test="markType != null and markType != ''">AND mark_type = #{markType}</if>
+        <if test="gType != null and gType != ''">AND g_type = #{gType}</if>
+        <if test="isBonded != null and isBonded != ''">AND is_bonded = #{isBonded}</if>
+        <if test="declareStatus != null and declareStatus != ''">AND declare_status = #{declareStatus}</if>
+        <if test="customsStatus != null and customsStatus != ''">AND customs_status = #{customsStatus}</if>
+        <if test="markTypeList != null and markTypeList.size() > 0">AND mark_type in <foreach collection="markTypeList" item="mt" open="(" separator="," close=")">#{mt}</foreach></if>
+        <if test="gTypeList != null and gTypeList.size() > 0">AND g_type in <foreach collection="gTypeList" item="gt" open="(" separator="," close=")">#{gt}</foreach></if>
+        <if test="isBondedList != null and isBondedList.size() > 0">AND is_bonded in <foreach collection="isBondedList" item="ib" open="(" separator="," close=")">#{ib}</foreach></if>
+        <if test="declareStatusList != null and declareStatusList.size() > 0">AND declare_status in <foreach collection="declareStatusList" item="dst" open="(" separator="," close=")">#{dst}</foreach></if>
+        <if test="customsStatusList != null and customsStatusList.size() > 0">AND customs_status in <foreach collection="customsStatusList" item="cst" open="(" separator="," close=")">#{cst}</foreach></if>
+        <if test="executeTypeList != null and executeTypeList.size() > 0">AND execute_type in <foreach collection="executeTypeList" item="et" open="(" separator="," close=")">#{et}</foreach></if>
+        <if test="params.beginCreateTime != null and params.beginCreateTime != ''">AND create_time &gt;= #{params.beginCreateTime}</if>
+        <if test="params.endCreateTime != null and params.endCreateTime != ''">AND create_time &lt; date_add(#{params.endCreateTime}, interval 1 day)</if>
+        <if test="ids != null and ids.size() > 0">AND id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach></if>
+        order by id desc
+    </select>
+
+    <select id="selectBrMaterialById" parameterType="Long" resultMap="BrMaterialResult">
+        <include refid="selectVo"/>
+        where id = #{id}
+    </select>
+
+    <select id="selectBrMaterialByBizKey" parameterType="BrMaterial" resultMap="BrMaterialResult">
+        <include refid="selectVo"/>
+        where del_flag = '0' and material_cd = #{materialCd} and version = #{version} and calc_unit = #{calcUnit}
+        limit 1
+    </select>
+
+    <select id="selectBrMaterialByCd" resultMap="BrMaterialResult">
+        <include refid="selectVo"/>
+        where del_flag = '0' and material_cd = #{materialCd}
+        order by id desc
+    </select>
+
+    <insert id="insertBrMaterial" parameterType="BrMaterial" useGeneratedKeys="true" keyProperty="id">
+        insert into br_material (material_cd, version, calc_unit, material_name, mark_type, g_type, is_bonded,
+            code_ts, g_name, g_model, unit1, unit2, duty_mode, total_gross_wt, total_net_wt,
+            declare_status, customs_status, execute_type, remark, create_by, create_time)
+        values (#{materialCd}, #{version}, #{calcUnit}, #{materialName}, #{markType}, #{gType}, #{isBonded},
+            #{codeTs}, #{gName}, #{gModel}, #{unit1}, #{unit2}, #{dutyMode}, #{totalGrossWt}, #{totalNetWt},
+            '0', '00', '1', #{remark}, #{createBy}, sysdate())
+    </insert>
+
+    <update id="updateBrMaterial" parameterType="BrMaterial">
+        update br_material
+        <set>
+            <if test="materialCd != null and materialCd != ''">material_cd = #{materialCd},</if>
+            <if test="version != null and version != ''">version = #{version},</if>
+            <if test="calcUnit != null and calcUnit != ''">calc_unit = #{calcUnit},</if>
+            <if test="materialName != null and materialName != ''">material_name = #{materialName},</if>
+            <if test="markType != null and markType != ''">mark_type = #{markType},</if>
+            <if test="gType != null and gType != ''">g_type = #{gType},</if>
+            <if test="isBonded != null and isBonded != ''">is_bonded = #{isBonded},</if>
+            <if test="codeTs != null">code_ts = #{codeTs},</if>
+            <if test="gName != null">g_name = #{gName},</if>
+            <if test="gModel != null">g_model = #{gModel},</if>
+            <if test="unit1 != null">unit1 = #{unit1},</if>
+            <if test="unit2 != null">unit2 = #{unit2},</if>
+            <if test="dutyMode != null">duty_mode = #{dutyMode},</if>
+            <if test="totalGrossWt != null">total_gross_wt = #{totalGrossWt},</if>
+            <if test="totalNetWt != null">total_net_wt = #{totalNetWt},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="updateDeclareResult">
+        update br_material
+        set update_time = sysdate(), uuid = #{uuid}, declare_status = #{declareStatus}, customs_status = #{customsStatus},
+            execute_type = #{executeType}
+        where id = #{id}
+    </update>
+
+    <!-- 申报抢占：条件推进 declare_status=1，0 行=并发申报/审核中，防 EPD101 重复备案行 -->
+    <update id="claimDeclare">
+        update br_material set declare_status = '1', update_time = sysdate()
+        where id = #{id} and del_flag = '0' and declare_status <![CDATA[<=>]]> #{fromDeclareStatus}
+    </update>
+
+    <delete id="deleteBrMaterialByIds">
+        update br_material set del_flag = '2' where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <!-- 删除拦截：四类单据明细与工单投入明细中引用该物料的有效行数 -->
+    <select id="countActiveDocRefs" resultType="int">
+        select ifnull(sum(c), 0) from (
+            select count(*) as c from br_inbound_item t join br_inbound h on h.id = t.inbound_id and h.del_flag = '0' where t.material_id = #{materialId}
+            union all
+            select count(*) from br_issue_item t join br_issue h on h.id = t.issue_id and h.del_flag = '0' where t.material_id = #{materialId}
+            union all
+            select count(*) from br_receive_item t join br_receive h on h.id = t.receive_id and h.del_flag = '0' where t.material_id = #{materialId}
+            union all
+            select count(*) from br_outbound_item t join br_outbound h on h.id = t.outbound_id and h.del_flag = '0' where t.material_id = #{materialId}
+            union all
+            select count(*) from br_work_order_item t join br_work_order w on w.id = t.work_order_id and w.del_flag = '0' where t.material_id = #{materialId}
+        ) x
+    </select>
+</mapper>

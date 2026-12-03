@@ -1,0 +1,12 @@
+{
+  "rules": {},
+  "overrides": [
+    {
+      "files": ["src/views/bonded/**/*.vue", "src/views/bonded/**/*.scss"],
+      "customSyntax": "postcss-html",
+      "rules": {
+        "color-no-hex": [true, { "message": "配色请引用 var(--br-*) / var(--el-*) 令牌（评审 R8）" }]
+      }
+    }
+  ]
+}

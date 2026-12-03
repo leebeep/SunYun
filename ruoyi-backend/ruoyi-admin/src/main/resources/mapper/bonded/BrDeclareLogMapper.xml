@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bonded.mapper.BrDeclareLogMapper">
+
+    <resultMap type="BrDeclareLog" id="BrDeclareLogResult">
+        <id property="id" column="id"/>
+        <result property="bizType" column="biz_type"/>
+        <result property="bizTable" column="biz_table"/>
+        <result property="bizId" column="biz_id"/>
+        <result property="bizNo" column="biz_no"/>
+        <result property="mirrorTable" column="mirror_table"/>
+        <result property="mirrorRowId" column="mirror_row_id"/>
+        <result property="executeType" column="execute_type"/>
+        <result property="uuid" column="uuid"/>
+        <result property="resultStatus" column="result_status"/>
+        <result property="msg" column="msg"/>
+        <result property="resultTime" column="result_time"/>
+        <result property="receiptSource" column="receipt_source"/>
+        <result property="queryCount" column="query_count"/>
+        <result property="queryTime" column="query_time"/>
+        <result property="receiptHistory" column="receipt_history"/>
+        <result property="syncFlag" column="sync_flag"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <insert id="insertBrDeclareLog" parameterType="BrDeclareLog" useGeneratedKeys="true" keyProperty="id">
+        insert into br_declare_log (biz_type, biz_table, biz_id, biz_no, mirror_table, mirror_row_id,
+            execute_type, uuid, sync_flag, create_time)
+        values (#{bizType}, #{bizTable}, #{bizId}, #{bizNo}, #{mirrorTable}, #{mirrorRowId},
+            #{executeType}, #{uuid}, '0', sysdate())
+    </insert>
+
+    <select id="selectPendingLogs" parameterType="int" resultMap="BrDeclareLogResult">
+        select * from br_declare_log where sync_flag in ('0', '1') order by id limit #{limit}
+    </select>
+
+    <!-- 回执幂等行锁：轮询与主动查询并发 apply 同一日志时在此串行 -->
+    <select id="selectByIdForUpdate" resultMap="BrDeclareLogResult">
+        select * from br_declare_log where id = #{id} for update
+    </select>
+
+    <!-- 按 uuid 定位申报日志（主动查询记账用；进入 20/21 的日志必已由轮询回填 uuid） -->
+    <select id="selectLogByUuid" resultMap="BrDeclareLogResult">
+        select * from br_declare_log where biz_type = #{bizType} and uuid = #{uuid} order by id desc limit 1
+    </select>
+
+    <!-- 主动查询记账：次数与最近查询时间（次数由服务层跨日归零后写入） -->
+    <update id="updateQueryMark">
+        update br_declare_log set query_count = #{queryCount}, query_time = #{queryTime} where id = #{id}
+    </update>
+
+    <update id="updateReceipt" parameterType="BrDeclareLog">
+        update br_declare_log
+        set uuid = #{uuid},
+            result_status = #{resultStatus}, msg = #{msg}, result_time = #{resultTime},
+            receipt_source = #{receiptSource},
+            <if test="queryCount != null">query_count = #{queryCount}, query_time = #{queryTime},</if>
+            receipt_history = #{receiptHistory},
+            sync_flag = #{syncFlag}
+        where id = #{id}
+    </update>
+
+    <select id="selectLogList" parameterType="BrDeclareLog" resultMap="BrDeclareLogResult">
+        select * from br_declare_log
+        <where>
+            <if test="bizType != null and bizType != ''">AND biz_type = #{bizType}</if>
+            <if test="bizTypeList != null and bizTypeList.size() > 0">AND biz_type in <foreach collection="bizTypeList" item="bt" open="(" separator="," close=")">#{bt}</foreach></if>
+            <if test="bizTable != null and bizTable != ''">AND biz_table = #{bizTable}</if>
+            <if test="bizId != null">AND biz_id = #{bizId}</if>
+            <if test="bizNo != null and bizNo != ''">AND biz_no like concat('%', #{bizNo}, '%')</if>
+            <if test="executeType != null and executeType != ''">AND execute_type = #{executeType}</if>
+            <if test="executeTypeList != null and executeTypeList.size() > 0">AND execute_type in <foreach collection="executeTypeList" item="et" open="(" separator="," close=")">#{et}</foreach></if>
+            <if test="uuid != null and uuid != ''">AND uuid like concat('%', #{uuid}, '%')</if>
+            <if test="resultStatus != null and resultStatus != ''">
+                <choose>
+                    <when test="resultStatus == 'PENDING'.toString()">AND result_status is null</when>
+                    <otherwise>AND result_status = #{resultStatus}</otherwise>
+                </choose>
+            </if>
+            <if test="resultStatusList != null and resultStatusList.size() > 0">
+                AND (result_status in
+                <foreach collection="resultStatusList" item="rs" open="(" separator="," close=")">#{rs}</foreach>
+                <if test="resultStatusList.contains('PENDING'.toString())">OR result_status IS NULL</if>
+                )
+            </if>
+            <if test="syncFlag != null and syncFlag != ''">AND sync_flag = #{syncFlag}</if>
+            <if test="beginTime != null and beginTime != ''">AND date_format(create_time, '%Y-%m-%d') &gt;= date_format(#{beginTime}, '%Y-%m-%d')</if>
+            <if test="endTime != null and endTime != ''">AND date_format(create_time, '%Y-%m-%d') &lt;= date_format(#{endTime}, '%Y-%m-%d')</if>
+            <if test="ids != null and ids.size() > 0">AND id in <foreach collection="ids" item="di" open="(" separator="," close=")">#{di}</foreach></if>
+        </where>
+        order by id desc
+    </select>
+
+    <!-- 导出用：一批单据各自的最近一条申报日志（自增 id 最大即最近一次申报） -->
+    <select id="selectLatestByBizIds" resultMap="BrDeclareLogResult">
+        select l.* from br_declare_log l
+        join (select biz_id, max(id) as last_id from br_declare_log
+              where biz_table = #{bizTable} and biz_id in
+              <foreach collection="bizIds" item="bi" open="(" separator="," close=")">#{bi}</foreach>
+              group by biz_id) t on t.last_id = l.id
+    </select>
+
+    <select id="selectBoard" resultType="java.util.HashMap">
+        select biz_type as bizType, ifnull(result_status, 'PENDING') as resultStatus, count(*) as cnt
+        from br_declare_log
+        group by biz_type, ifnull(result_status, 'PENDING')
+    </select>
+
+    <select id="selectLogsByBiz" resultMap="BrDeclareLogResult">
+        select * from br_declare_log where biz_table = #{bizTable} and biz_id = #{bizId} order by id
+    </select>
+
+    <delete id="deleteLogById">
+        delete from br_declare_log where id = #{id}
+    </delete>
+
+    <delete id="deleteMirrorRow">
+        delete from ${mirrorTable} where id = #{mirrorRowId}
+    </delete>
+</mapper>

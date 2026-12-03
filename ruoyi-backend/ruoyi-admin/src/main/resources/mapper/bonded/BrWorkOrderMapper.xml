@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bonded.mapper.BrWorkOrderMapper">
+
+    <resultMap type="BrWorkOrder" id="WorkOrderResult">
+        <id property="id" column="id"/>
+        <result property="workNo" column="work_no"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="serviceFee" column="service_fee"/>
+        <result property="currency" column="currency"/>
+        <result property="verifyCycle" column="verify_cycle"/>
+        <result property="orderStatus" column="order_status"/>
+        <result property="finishDate" column="finish_date"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="issuedQty" column="issued_qty"/>
+        <result property="receivedQty" column="received_qty"/>
+    </resultMap>
+
+    <sql id="selectVo">
+        select w.id, w.work_no, w.batch_no, w.service_fee, w.currency,
+               w.verify_cycle, w.order_status, w.finish_date, w.remark, w.del_flag, w.create_by, w.create_time,
+               (select ifnull(sum(i2.issue_qty), 0) from br_issue_item i2
+                  join br_issue h2 on h2.id = i2.issue_id and h2.del_flag = '0' and h2.doc_status in ('03', '05')
+                  join br_material m2 on m2.id = i2.material_id and m2.mark_type = '1'
+                 where h2.work_order_id = w.id) as issued_qty,
+               (select ifnull(sum(t2.material_num), 0) from br_receive_item t2
+                  join br_receive h3 on h3.id = t2.receive_id and h3.del_flag = '0' and h3.doc_status in ('03', '05')
+                 where h3.work_order_id = w.id and t2.return_type in ('5', 'a')) as received_qty
+        from br_work_order w
+    </sql>
+
+    <select id="selectList" parameterType="BrWorkOrder" resultMap="WorkOrderResult">
+        <include refid="selectVo"/>
+        where w.del_flag = '0'
+        <if test="workNo != null and workNo != ''">AND w.work_no like concat('%', #{workNo}, '%')</if>
+        <if test="batchNo != null and batchNo != ''">AND w.batch_no like concat('%', #{batchNo}, '%')</if>
+        <if test="orderStatus != null and orderStatus != ''">AND w.order_status = #{orderStatus}</if>
+        <if test="orderStatusList != null and orderStatusList.size() > 0">AND w.order_status in <foreach collection="orderStatusList" item="os" open="(" separator="," close=")">#{os}</foreach></if>
+        order by w.id desc
+    </select>
+
+    <select id="selectById" resultMap="WorkOrderResult">
+        <include refid="selectVo"/>
+        where w.id = #{id}
+    </select>
+
+    <select id="selectByWorkNo" resultMap="WorkOrderResult">
+        <include refid="selectVo"/>
+        where w.work_no = #{workNo} and w.del_flag = '0'
+    </select>
+
+    <select id="selectByWorkNoAny" resultMap="WorkOrderResult">
+        <include refid="selectVo"/>
+        where w.work_no = #{workNo}
+    </select>
+
+    <select id="selectMaxWorkNoByPrefix" parameterType="String" resultType="String">
+        select max(work_no) from br_work_order where work_no like concat(#{prefix}, '%')
+    </select>
+
+    <select id="selectOpenList" resultMap="WorkOrderResult">
+        <include refid="selectVo"/>
+        where w.del_flag = '0' and w.order_status in ('01', '02', '03')
+        order by w.id desc
+    </select>
+
+    <select id="countLinkedDocs" parameterType="Long" resultType="int">
+        select (select count(*) from br_issue where work_order_id = #{workOrderId} and del_flag = '0')
+             + (select count(*) from br_receive where work_order_id = #{workOrderId} and del_flag = '0')
+    </select>
+
+    <select id="selectIssueHeadsByWorkOrderId" parameterType="Long" resultType="BrIssue">
+        select id, issue_no, work_order_id, issue_time, doc_status, customs_status, execute_type, last_uuid
+        from br_issue where work_order_id = #{workOrderId} and del_flag = '0' order by id
+    </select>
+
+    <select id="selectReceiveHeadsByWorkOrderId" parameterType="Long" resultType="BrReceive">
+        select id, receive_no, work_order_id, receive_time, doc_status, customs_status, execute_type, last_uuid
+        from br_receive where work_order_id = #{workOrderId} and del_flag = '0' order by id
+    </select>
+
+    <select id="selectOutboundHeadsByWorkOrderId" parameterType="Long" resultType="BrOutbound">
+        select distinct h.id, h.outbound_no, h.busi_type, h.in_out_time, h.doc_status, h.customs_status, h.execute_type, h.last_uuid
+        from br_outbound h
+        join br_outbound_item i on i.outbound_id = h.id
+        where h.del_flag = '0' and i.goods_source_type = 'i'
+          and i.goods_source_no in (select receive_no from br_receive where work_order_id = #{workOrderId} and del_flag = '0')
+        order by h.id
+    </select>
+
+    <insert id="insert" parameterType="BrWorkOrder" useGeneratedKeys="true" keyProperty="id">
+        insert into br_work_order (work_no, batch_no, service_fee, currency, verify_cycle,
+            order_status, finish_date, remark, create_by, create_time)
+        values (#{workNo}, #{batchNo}, #{serviceFee}, #{currency}, #{verifyCycle},
+            '01', #{finishDate}, #{remark}, #{createBy}, sysdate())
+    </insert>
+
+    <update id="update" parameterType="BrWorkOrder">
+        update br_work_order
+        <set>
+            <if test="workNo != null and workNo != ''">work_no = #{workNo},</if>
+            <if test="batchNo != null">batch_no = #{batchNo},</if>
+            <if test="serviceFee != null">service_fee = #{serviceFee},</if>
+            <if test="currency != null">currency = #{currency},</if>
+            <if test="verifyCycle != null">verify_cycle = #{verifyCycle},</if>
+            <if test="orderStatus != null and orderStatus != ''">order_status = #{orderStatus},</if>
+            <if test="finishDate != null">finish_date = #{finishDate},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="updateOrderStatus">
+        update br_work_order set order_status = #{orderStatus} where id = #{id}
+    </update>
+
+    <delete id="deleteByIds">
+        update br_work_order set del_flag = '2' where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="selectItemsByWorkOrderId" resultType="BrWorkOrderItem">
+        select i.id, i.work_order_id, i.material_id, m.material_name, i.plan_qty
+        from br_work_order_item i
+        left join br_material m on m.id = i.material_id
+        where i.work_order_id = #{workOrderId}
+    </select>
+
+    <insert id="insertItem" parameterType="BrWorkOrderItem" useGeneratedKeys="true" keyProperty="id">
+        insert into br_work_order_item (work_order_id, material_id, plan_qty)
+        values (#{workOrderId}, #{materialId}, #{planQty})
+    </insert>
+
+    <delete id="deleteItemsByWorkOrderId">
+        delete from br_work_order_item where work_order_id = #{workOrderId}
+    </delete>
+
+    <select id="selectRepairItemSummary" resultType="BrWorkOrderItem">
+        select i.material_id, sum(i.issue_qty) as plan_qty
+        from br_issue_item i
+        join br_issue h on h.id = i.issue_id and h.del_flag = '0'
+        join br_material m on m.id = i.material_id and m.mark_type = '1'
+        where h.work_order_id = #{workOrderId}
+        group by i.material_id
+    </select>
+
+    <select id="sumIssuedRepairQty" parameterType="String" resultType="java.math.BigDecimal">
+        select ifnull(sum(i.issue_qty), 0)
+        from br_issue_item i
+        join br_issue h on h.id = i.issue_id and h.del_flag = '0' and h.doc_status in ('03', '05')
+        join br_work_order w on w.id = h.work_order_id
+        join br_material m on m.id = i.material_id
+        where w.work_no = #{workNo} and m.mark_type = '1'
+    </select>
+
+    <select id="sumReceivedRepairQty" parameterType="String" resultType="java.math.BigDecimal">
+        select ifnull(sum(t.material_num), 0)
+        from br_receive_item t
+        join br_receive h on h.id = t.receive_id and h.del_flag = '0' and h.doc_status in ('03', '05')
+        join br_work_order w on w.id = h.work_order_id
+        where w.work_no = #{workNo} and t.return_type in ('5', 'a')
+    </select>
+
+    <select id="sumUnusedRepairQty" parameterType="String" resultType="java.math.BigDecimal">
+        select ifnull(sum(t.material_num), 0)
+        from br_receive_item t
+        join br_receive h on h.id = t.receive_id and h.del_flag = '0' and h.doc_status in ('03', '05')
+        join br_work_order w on w.id = h.work_order_id
+        where w.work_no = #{workNo} and t.return_type = '1'
+    </select>
+
+    <!-- 须出区收料合计：已修复5/残次品a/未使用1/旧件7/服务费8/边角料9；余料6结转不出区 -->
+    <select id="sumToClearQty" parameterType="String" resultType="java.math.BigDecimal">
+        select ifnull(sum(t.material_num), 0)
+        from br_receive_item t
+        join br_receive h on h.id = t.receive_id and h.del_flag = '0' and h.doc_status in ('03', '05')
+        join br_work_order w on w.id = h.work_order_id
+        where w.work_no = #{workNo} and t.return_type in ('5', 'a', '1', '7', '8', '9')
+    </select>
+
+    <!-- 该工单收料（来源 i）已出库数量合计（出库单 03/05 状态） -->
+    <select id="sumOutboundQty" parameterType="String" resultType="java.math.BigDecimal">
+        select ifnull(sum(i.delivery_cnt), 0)
+        from br_outbound_item i
+        join br_outbound h on h.id = i.outbound_id and h.del_flag = '0' and h.doc_status in ('03', '05')
+        where i.goods_source_type = 'i'
+          and i.goods_source_no in (
+              select h2.receive_no from br_receive h2
+              join br_work_order w2 on w2.id = h2.work_order_id
+              where w2.work_no = #{workNo} and h2.del_flag = '0')
+    </select>
+
+    <select id="selectWorkOrderIdByReceiveNo" parameterType="String" resultType="java.lang.Long">
+        select work_order_id from br_receive where receive_no = #{receiveNo} and del_flag = '0' limit 1
+    </select>
+</mapper>

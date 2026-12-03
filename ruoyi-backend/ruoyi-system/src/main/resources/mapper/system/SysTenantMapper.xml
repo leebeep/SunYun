@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.SysTenantMapper">
+
+    <resultMap id="SysTenantResult" type="com.ruoyi.system.domain.SysTenant">
+        <id property="tenantId" column="tenant_id"/>
+        <result property="tenantCode" column="tenant_code"/>
+        <result property="creditCode" column="credit_code"/>
+        <result property="tenantName" column="tenant_name"/>
+        <result property="enterpCd" column="enterp_cd"/>
+        <result property="bizDbName" column="biz_db_name"/>
+        <result property="mirrorDbName" column="mirror_db_name"/>
+        <result property="status" column="status"/>
+        <result property="expireTime" column="expire_time"/>
+        <result property="maxUsers" column="max_users"/>
+        <result property="contactName" column="contact_name"/>
+        <result property="contactPhone" column="contact_phone"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <resultMap id="SysTenantCustomsClientResult" type="com.ruoyi.system.domain.SysTenantCustomsClient">
+        <id property="id" column="id"/>
+        <result property="tenantId" column="tenant_id"/>
+        <result property="tenantCode" column="tenant_code"/>
+        <result property="mirrorDbName" column="mirror_db_name"/>
+        <result property="mirrorDbUser" column="mirror_db_user"/>
+        <result property="mirrorDbPasswordEnc" column="mirror_db_password_enc"/>
+        <result property="tunnelUser" column="tunnel_user"/>
+        <result property="tunnelHost" column="tunnel_host"/>
+        <result property="tunnelPort" column="tunnel_port"/>
+        <result property="sshKeyFingerprint" column="ssh_key_fingerprint"/>
+        <result property="tunnelStatus" column="tunnel_status"/>
+        <result property="lastIssuedTime" column="last_issued_time"/>
+        <result property="lastHeartbeatTime" column="last_heartbeat_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <resultMap id="SysPlatformUserResult" type="com.ruoyi.system.domain.SysPlatformUser">
+        <id property="userId" column="user_id"/>
+        <result property="userName" column="user_name"/>
+        <result property="nickName" column="nick_name"/>
+        <result property="password" column="password"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <resultMap id="SysPlatformOperLogResult" type="com.ruoyi.system.domain.SysPlatformOperLog">
+        <id property="logId" column="log_id"/>
+        <result property="operator" column="operator"/>
+        <result property="tenantCode" column="tenant_code"/>
+        <result property="action" column="action"/>
+        <result property="detail" column="detail"/>
+        <result property="ipaddr" column="ipaddr"/>
+        <result property="status" column="status"/>
+        <result property="errorMsg" column="error_msg"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <sql id="selectTenantVo">
+        select tenant_id, tenant_code, credit_code, tenant_name, enterp_cd, biz_db_name, mirror_db_name,
+               status, expire_time, max_users, contact_name, contact_phone,
+               create_by, create_time, update_by, update_time, remark
+        from sy_platform.sys_tenant
+    </sql>
+
+    <select id="selectByCodeOrCredit" resultMap="SysTenantResult">
+        <include refid="selectTenantVo"/>
+        where tenant_code = #{identifier} or credit_code = #{identifier}
+        limit 1
+    </select>
+
+    <select id="selectByCode" resultMap="SysTenantResult">
+        <include refid="selectTenantVo"/>
+        where tenant_code = #{tenantCode}
+        limit 1
+    </select>
+
+    <select id="selectById" resultMap="SysTenantResult">
+        <include refid="selectTenantVo"/>
+        where tenant_id = #{tenantId}
+    </select>
+
+    <select id="selectTenantList" parameterType="com.ruoyi.system.domain.SysTenant" resultMap="SysTenantResult">
+        <include refid="selectTenantVo"/>
+        <where>
+            <if test="tenantCode != null and tenantCode != ''">
+                and tenant_code like concat('%', #{tenantCode}, '%')
+            </if>
+            <if test="creditCode != null and creditCode != ''">
+                and credit_code like concat('%', #{creditCode}, '%')
+            </if>
+            <if test="tenantName != null and tenantName != ''">
+                and tenant_name like concat('%', #{tenantName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                and status = #{status}
+            </if>
+        </where>
+        order by tenant_id desc
+    </select>
+
+    <select id="selectActiveTenants" resultMap="SysTenantResult">
+        <include refid="selectTenantVo"/>
+        where status = '0' and (expire_time is null or expire_time > now())
+        order by tenant_id asc
+    </select>
+
+    <insert id="insertTenant" parameterType="com.ruoyi.system.domain.SysTenant" useGeneratedKeys="true" keyProperty="tenantId">
+        insert into sy_platform.sys_tenant (
+            tenant_code, credit_code, tenant_name, enterp_cd, biz_db_name, mirror_db_name,
+            status, expire_time, max_users, contact_name, contact_phone, create_by, remark
+        ) values (
+            #{tenantCode}, #{creditCode}, #{tenantName}, #{enterpCd}, #{bizDbName}, #{mirrorDbName},
+            #{status}, #{expireTime}, #{maxUsers}, #{contactName}, #{contactPhone}, #{createBy}, #{remark}
+        )
+    </insert>
+
+    <update id="updateTenant" parameterType="com.ruoyi.system.domain.SysTenant">
+        update sy_platform.sys_tenant
+        <set>
+            <if test="creditCode != null and creditCode != ''">credit_code = #{creditCode},</if>
+            <if test="tenantName != null and tenantName != ''">tenant_name = #{tenantName},</if>
+            <if test="enterpCd != null">enterp_cd = #{enterpCd},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            expire_time = #{expireTime},
+            <if test="maxUsers != null">max_users = #{maxUsers},</if>
+            <if test="contactName != null">contact_name = #{contactName},</if>
+            <if test="contactPhone != null">contact_phone = #{contactPhone},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_time = now()
+        </set>
+        where tenant_id = #{tenantId}
+    </update>
+
+    <delete id="deleteTenantById">
+        delete from sy_platform.sys_tenant where tenant_id = #{tenantId}
+    </delete>
+
+    <select id="selectClientByTenantId" resultMap="SysTenantCustomsClientResult">
+        select id, tenant_id, tenant_code, mirror_db_name, mirror_db_user, mirror_db_password_enc,
+               tunnel_user, tunnel_host, tunnel_port, ssh_key_fingerprint, tunnel_status,
+               last_issued_time, last_heartbeat_time, create_time, update_time, remark
+        from sy_platform.sys_tenant_customs_client
+        where tenant_id = #{tenantId}
+        limit 1
+    </select>
+
+    <select id="selectClientByTenantCode" resultMap="SysTenantCustomsClientResult">
+        select id, tenant_id, tenant_code, mirror_db_name, mirror_db_user, mirror_db_password_enc,
+               tunnel_user, tunnel_host, tunnel_port, ssh_key_fingerprint, tunnel_status,
+               last_issued_time, last_heartbeat_time, create_time, update_time, remark
+        from sy_platform.sys_tenant_customs_client
+        where tenant_code = #{tenantCode}
+        limit 1
+    </select>
+
+    <select id="selectClientList" resultMap="SysTenantCustomsClientResult">
+        select id, tenant_id, tenant_code, mirror_db_name, mirror_db_user, mirror_db_password_enc,
+               tunnel_user, tunnel_host, tunnel_port, ssh_key_fingerprint, tunnel_status,
+               last_issued_time, last_heartbeat_time, create_time, update_time, remark
+        from sy_platform.sys_tenant_customs_client
+        <where>
+            <if test="tenantCode != null and tenantCode != ''">
+                and tenant_code like concat('%', #{tenantCode}, '%')
+            </if>
+        </where>
+        order by id desc
+    </select>
+
+    <insert id="insertClient" parameterType="com.ruoyi.system.domain.SysTenantCustomsClient" useGeneratedKeys="true" keyProperty="id">
+        insert into sy_platform.sys_tenant_customs_client (
+            tenant_id, tenant_code, mirror_db_name, mirror_db_user, mirror_db_password_enc,
+            tunnel_user, tunnel_host, tunnel_port, ssh_key_fingerprint, tunnel_status,
+            last_issued_time, remark
+        ) values (
+            #{tenantId}, #{tenantCode}, #{mirrorDbName}, #{mirrorDbUser}, #{mirrorDbPasswordEnc},
+            #{tunnelUser}, #{tunnelHost}, #{tunnelPort}, #{sshKeyFingerprint}, #{tunnelStatus},
+            #{lastIssuedTime}, #{remark}
+        )
+    </insert>
+
+    <update id="updateClient" parameterType="com.ruoyi.system.domain.SysTenantCustomsClient">
+        update sy_platform.sys_tenant_customs_client
+        <set>
+            <if test="mirrorDbPasswordEnc != null and mirrorDbPasswordEnc != ''">mirror_db_password_enc = #{mirrorDbPasswordEnc},</if>
+            <if test="tunnelHost != null">tunnel_host = #{tunnelHost},</if>
+            <if test="tunnelPort != null">tunnel_port = #{tunnelPort},</if>
+            <if test="sshKeyFingerprint != null">ssh_key_fingerprint = #{sshKeyFingerprint},</if>
+            <if test="tunnelStatus != null and tunnelStatus != ''">tunnel_status = #{tunnelStatus},</if>
+            <if test="lastIssuedTime != null">last_issued_time = #{lastIssuedTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_time = now()
+        </set>
+        where tenant_id = #{tenantId}
+    </update>
+
+    <update id="updateClientHeartbeat">
+        update sy_platform.sys_tenant_customs_client
+        set last_heartbeat_time = now()
+        where tenant_code = #{tenantCode}
+    </update>
+
+    <select id="selectPlatformUserByName" resultMap="SysPlatformUserResult">
+        select user_id, user_name, nick_name, password, status, create_time, update_time, remark
+        from sy_platform.sys_platform_user
+        where user_name = #{userName}
+        limit 1
+    </select>
+
+    <insert id="insertPlatformOperLog" parameterType="com.ruoyi.system.domain.SysPlatformOperLog">
+        insert into sy_platform.sys_platform_oper_log (
+            operator, tenant_code, action, detail, ipaddr, status, error_msg
+        ) values (
+            #{operator}, #{tenantCode}, #{action}, #{detail}, #{ipaddr}, #{status}, #{errorMsg}
+        )
+    </insert>
+
+    <select id="selectPlatformOperLogList" resultMap="SysPlatformOperLogResult">
+        select log_id, operator, tenant_code, action, detail, ipaddr, status, error_msg, create_time
+        from sy_platform.sys_platform_oper_log
+        <where>
+            <if test="tenantCode != null and tenantCode != ''">
+                and tenant_code = #{tenantCode}
+            </if>
+        </where>
+        order by log_id desc
+        limit 200
+    </select>
+</mapper>

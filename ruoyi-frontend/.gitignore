@@ -1,0 +1,24 @@
+.DS_Store
+node_modules/
+public/manual/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+**/*.log
+
+tests/**/coverage/
+tests/e2e/reports
+selenium-debug.log
+
+# Editor directories and files
+.idea
+.vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.local
+
+# 锁文件必须入库：Flow 流水线用 npm ci，缺 package-lock.json 会 EUSAGE 直接失败
+yarn.lock
