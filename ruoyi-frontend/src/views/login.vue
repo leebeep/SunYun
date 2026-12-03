@@ -192,13 +192,13 @@ getCookie()
 </script>
 
 <style lang='scss' scoped>
-/* 全屏业务背景（电子制造维修主题）+ 暗化渐变，保证白色标语与右侧卡片可读 */
+/* 全屏业务背景（保税维修·维修工具静物，暗调不抢眼）+ 暗化渐变，保证白色标语与右侧卡片可读 */
 .login {
   position: relative;
   height: 100%;
   overflow: hidden;
   background-image:
-    linear-gradient(105deg, rgba(10, 20, 30, 0.55) 0%, rgba(10, 20, 30, 0.25) 45%, rgba(255, 255, 255, 0.28) 72%),
+    linear-gradient(105deg, rgba(10, 20, 30, 0.62) 0%, rgba(10, 20, 30, 0.30) 45%, rgba(255, 255, 255, 0.20) 72%),
     url("../assets/images/login-bg.jpg");
   background-size: cover;
   background-position: center;

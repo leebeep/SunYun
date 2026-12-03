@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.system.domain.SysNotice;
 import com.ruoyi.system.service.ISysNoticeReadService;
 import com.ruoyi.system.service.ISysNoticeService;
@@ -90,6 +92,14 @@ public class SysNoticeController extends BaseController
     @ResponseBody
     public AjaxResult listTop()
     {
+        // 平台库无 sys_notice 表，公告只面向企业租户；平台管理员返回空列表避免 DataAccessException 弹错
+        LoginUser loginUser = SecurityUtils.getLoginUser();
+        if (loginUser == null || loginUser.isPlatform())
+        {
+            AjaxResult empty = AjaxResult.success(new java.util.ArrayList<SysNotice>());
+            empty.put("unreadCount", 0);
+            return empty;
+        }
         Long userId = getUserId();
         List<SysNotice> list = noticeReadService.selectNoticeListWithReadStatus(userId, 5);
         long unreadCount = list.stream().filter(n -> !n.getIsRead()).count();

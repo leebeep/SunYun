@@ -8,7 +8,7 @@
     </radialGradient>
     <!-- 头顶石板蓝灰：中心亮、边缘深 -->
     <radialGradient id="capGrad" cx="50%" cy="30%" r="80%">
-      <stop offset="0%" stop-color="#8CA0BC"/>
+      <stop offset="0%" stop-color="#8FA6C4"/>
       <stop offset="55%" stop-color="#75899F"/>
       <stop offset="100%" stop-color="#5C6F86"/>
     </radialGradient>
@@ -20,8 +20,8 @@
     </radialGradient>
     <!-- 蜡膜黄色 -->
     <linearGradient id="cereGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#F7C455"/>
-      <stop offset="100%" stop-color="#E9A52F"/>
+      <stop offset="0%" stop-color="#F9C95E"/>
+      <stop offset="100%" stop-color="#EDA832"/>
     </linearGradient>
     <!-- 喙：上亮下深 -->
     <linearGradient id="beakGrad" x1="0" y1="0" x2="0" y2="1">
@@ -30,8 +30,13 @@
     </linearGradient>
     <!-- 眼周暖黄环 -->
     <radialGradient id="ringGrad" cx="50%" cy="45%" r="60%">
-      <stop offset="78%" stop-color="#F2BC4E"/>
+      <stop offset="76%" stop-color="#F4C45C"/>
       <stop offset="100%" stop-color="#DDA23A"/>
+    </radialGradient>
+    <!-- 腮红 -->
+    <radialGradient id="blushGrad" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#F5AC9C" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#F5AC9C" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
@@ -67,38 +72,37 @@
         fill="url(#capGrad)"/>
 
   <!-- 眼周暖黄环（隼特征） -->
-  <circle cx="172" cy="242" r="52" fill="url(#ringGrad)"/>
-  <circle cx="340" cy="242" r="52" fill="url(#ringGrad)"/>
+  <circle cx="176" cy="248" r="52" fill="url(#ringGrad)"/>
+  <circle cx="336" cy="248" r="52" fill="url(#ringGrad)"/>
 
-  <!-- 大眼睛 -->
-  <circle cx="172" cy="242" r="43" fill="url(#eyeGrad)"/>
-  <circle cx="340" cy="242" r="43" fill="url(#eyeGrad)"/>
-  <!-- 眼睛高光 -->
-  <circle cx="158" cy="226" r="14" fill="#FFFFFF" opacity="0.95"/>
-  <circle cx="326" cy="226" r="14" fill="#FFFFFF" opacity="0.95"/>
-  <circle cx="186" cy="260" r="6.5" fill="#FFFFFF" opacity="0.65"/>
-  <circle cx="354" cy="260" r="6.5" fill="#FFFFFF" opacity="0.65"/>
+  <!-- 大眼睛（亮闪萌眼） -->
+  <circle cx="176" cy="248" r="44" fill="url(#eyeGrad)"/>
+  <circle cx="336" cy="248" r="44" fill="url(#eyeGrad)"/>
+  <!-- 眼睛高光：大高光 + 小闪点，都在上半部，避免"水汪汪"的泪感 -->
+  <circle cx="162" cy="232" r="15" fill="#FFFFFF" opacity="0.96"/>
+  <circle cx="322" cy="232" r="15" fill="#FFFFFF" opacity="0.96"/>
+  <circle cx="192" cy="266" r="5.5" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="352" cy="266" r="5.5" fill="#FFFFFF" opacity="0.8"/>
 
-  <!-- 隼髯纹（脸颊短标记，与眼环留出间隙，游隼标志） -->
-  <path d="M 145 296 Q 139 310 143 324" fill="none" stroke="#6B7A92" stroke-width="12" stroke-linecap="round" opacity="0.8"/>
-  <path d="M 367 296 Q 373 310 369 324" fill="none" stroke="#6B7A92" stroke-width="12" stroke-linecap="round" opacity="0.8"/>
+  <!-- 腮红（可爱担当，替代原髯纹） -->
+  <ellipse cx="136" cy="312" rx="30" ry="16" fill="url(#blushGrad)"/>
+  <ellipse cx="376" cy="312" rx="30" ry="16" fill="url(#blushGrad)"/>
 
   <!-- 蜡膜（黄色） -->
   <ellipse cx="256" cy="290" rx="30" ry="13" fill="url(#cereGrad)"/>
 
-  <!-- 钩状喙 -->
-  <path d="M 232 296
-           C 230 318 238 340 250 352
-           C 252.5 355 254.2 358 254.5 362
-           C 254.7 365 257.3 365 257.5 362
-           C 257.8 358 259.5 355 262 352
-           C 274 340 282 318 280 296
+  <!-- 小巧钩状喙（短圆、钩尖收敛） -->
+  <path d="M 234 296
+           C 232 316 239 336 250 346
+           C 252.5 349 254.2 352 254.5 357
+           C 254.7 360.5 257.3 360.5 257.5 357
+           C 257.8 352 259.5 349 262 346
+           C 273 336 280 316 278 296
            Z"
         fill="url(#beakGrad)"/>
   <!-- 喙中线 -->
-  <path d="M 256 300 L 256 350" stroke="#767D92" stroke-width="3" opacity="0.5" stroke-linecap="round"/>
+  <path d="M 256 300 L 256 342" stroke="#767D92" stroke-width="3" opacity="0.5" stroke-linecap="round"/>
 
-  <!-- 微笑 -->
-  <path d="M 234 388 Q 256 401 278 388" fill="none" stroke="#C7B897" stroke-width="6" stroke-linecap="round"/>
-
+  <!-- 微笑（贴近喙下方，嘴角上扬） -->
+  <path d="M 232 372 Q 256 386 280 372" fill="none" stroke="#C4AE8C" stroke-width="6.5" stroke-linecap="round"/>
 </svg>

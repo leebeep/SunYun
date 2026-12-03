@@ -16,6 +16,9 @@ ruoyi:
 
 # 保税维修工作台配置（企业编号/企业名称/主管关区在 系统管理-参数设置 维护：br.enterpCd / br.enterpNm / br.masterCuscd）
 br:
+  # 租户库结构版本管理：启动时自动检查并执行 sql/upgrade/{biz,mirror} 增量脚本（平台后台亦可手动触发）
+  schema:
+    auto-upgrade: true
   # 回执轮询间隔(毫秒)
   poll:
     intervalMs: 60000

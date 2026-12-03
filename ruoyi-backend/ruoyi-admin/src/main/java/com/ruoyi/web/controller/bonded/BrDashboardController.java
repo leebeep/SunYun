@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.bonded.domain.StockReconcileRow;
 import com.ruoyi.bonded.mapper.BrDashboardMapper;
 import com.ruoyi.bonded.mapper.BrStockLedgerMapper;
+import com.ruoyi.bonded.service.PlatformDashboardService;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 
@@ -32,6 +33,16 @@ public class BrDashboardController extends BaseController
 
     @Autowired
     private BrStockLedgerMapper ledgerMapper;
+
+    @Autowired
+    private PlatformDashboardService platformDashboardService;
+
+    /** 当前企业开户信息（租户侧首页企业信息核实卡；平台管理员返回空对象） */
+    @GetMapping("/tenant-info")
+    public AjaxResult tenantInfo()
+    {
+        return success(platformDashboardService.currentTenantInfo());
+    }
 
     /** 工作台统计数据（登录即可访问，供首页展示） */
     @GetMapping("/stats")

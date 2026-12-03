@@ -16,6 +16,9 @@
       <el-form-item>
         <el-button type="primary" icon="Search" @click="getList">查询</el-button>
         <el-button type="success" icon="Plus" @click="handleAdd">一键开通企业</el-button>
+        <el-button type="warning" icon="Refresh" :loading="upgrading" @click="handleUpgradeAll">
+          批量升级结构<template v-if="pendingTotal > 0">（{{ pendingTotal }}）</template>
+        </el-button>
       </el-form-item>
     </el-form>
 
@@ -30,6 +33,16 @@
           <div>镜像：{{ row.mirrorDbName }}</div>
         </template>
       </el-table-column>
+      <el-table-column label="结构版本" width="140" align="center">
+        <template #default="{ row }">
+          <template v-if="schemaMap[row.tenantCode]">
+            <div>业务 {{ schemaMap[row.tenantCode].bizVersion || '未登记' }}</div>
+            <el-tag v-if="pendingCount(row) > 0" type="warning" size="small">待升级 {{ pendingCount(row) }}</el-tag>
+            <el-tag v-else type="success" size="small">最新</el-tag>
+          </template>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
       <el-table-column label="账号配额" prop="maxUsers" width="90" align="center">
         <template #default="{ row }">{{ row.maxUsers > 0 ? row.maxUsers : '不限' }}</template>
       </el-table-column>
@@ -41,12 +54,13 @@
           <el-tag :type="row.status === '0' ? 'success' : 'danger'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="160" align="center">
+      <el-table-column label="操作" width="200" align="center">
         <template #default="{ row }">
           <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
           <el-button link :type="row.status === '0' ? 'danger' : 'success'" @click="handleToggleStatus(row)">
             {{ row.status === '0' ? '停用' : '启用' }}
           </el-button>
+          <el-button v-if="pendingCount(row) > 0" link type="warning" @click="handleUpgradeTenant(row)">升级</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -101,24 +115,73 @@
         <el-button type="primary" @click="credOpen = false">我已保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 结构升级结果弹窗 -->
+    <el-dialog title="租户库结构升级结果" v-model="upgradeResultOpen" width="720px">
+      <el-alert
+        :type="upgradeSummary.failed > 0 ? 'error' : 'success'"
+        :closable="false"
+        :title="upgradeSummary.failed > 0
+          ? `共 ${upgradeSummary.total} 家，失败 ${upgradeSummary.failed} 家（可在下方逐家重试）`
+          : `共 ${upgradeSummary.total} 家，全部成功`"
+        style="margin-bottom: 12px"
+      />
+      <el-table :data="upgradeResults" border size="small" max-height="420">
+        <el-table-column label="企业" min-width="150">
+          <template #default="{ row }">{{ row.tenantName }}（{{ row.tenantCode }}）</template>
+        </el-table-column>
+        <el-table-column label="结果" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.ok ? 'success' : 'danger'" size="small">{{ row.ok ? '成功' : '失败' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="已应用脚本" min-width="220">
+          <template #default="{ row }">
+            <div v-for="s in row.applied || []" :key="s">{{ s }}</div>
+            <span v-if="!(row.applied || []).length" style="color: #909399">—（已是最新）</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="失败原因" min-width="200" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.error || '—' }}</template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="upgradeResultOpen = false">关闭</el-button>
+        <el-button type="primary" :loading="upgrading" @click="handleUpgradeAll">重试失败项</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="PlatformTenant">
-import { listTenants, createTenant, updateTenant } from '@/api/platform/tenant'
+import { listTenants, createTenant, updateTenant, schemaStatus, upgradeAllSchema, upgradeTenantSchema } from '@/api/platform/tenant'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const loading = ref(false)
 const submitting = ref(false)
+const upgrading = ref(false)
 const tenantList = ref([])
 const open = ref(false)
 const isEdit = ref(false)
 const credOpen = ref(false)
 const credInfo = ref({})
 const formRef = ref(null)
+const schemaMap = ref({})
+const upgradeResultOpen = ref(false)
+const upgradeResults = ref([])
 
 const queryParams = ref({ tenantCode: '', tenantName: '', status: '' })
 const form = ref({})
+
+const upgradeSummary = computed(() => {
+  const rows = upgradeResults.value || []
+  const failed = rows.filter(r => !r.ok).length
+  return { total: rows.length, failed }
+})
+
+const pendingTotal = computed(() => {
+  return tenantList.value.reduce((sum, row) => sum + pendingCount(row), 0)
+})
 
 const rules = {
   tenantCode: [{ required: true, message: '请输入租户简码', trigger: 'blur' }],
@@ -131,6 +194,54 @@ function getList() {
   listTenants(queryParams.value).then(res => {
     tenantList.value = res.data || []
   }).finally(() => { loading.value = false })
+  loadSchemaStatus()
+}
+
+function loadSchemaStatus() {
+  schemaStatus().then(res => {
+    const map = {}
+    for (const row of (res.data && res.data.rows) || []) {
+      map[row.tenantCode] = row
+    }
+    schemaMap.value = map
+  })
+}
+
+function pendingCount(row) {
+  const s = schemaMap.value[row.tenantCode]
+  if (!s || s.ok === false) return 0
+  return (s.pendingBiz || 0) + (s.pendingMirror || 0)
+}
+
+function handleUpgradeAll() {
+  const tip = pendingTotal.value > 0
+    ? `共 ${pendingTotal.value} 个待升级脚本，将对全部启用企业串行执行（每家独立执行、失败不影响其他企业）。确认执行？`
+    : '当前全部企业结构已是最新，仍要重新检查执行一遍吗？'
+  ElMessageBox.confirm(tip, '批量升级租户库结构', { type: 'warning' }).then(() => {
+    upgrading.value = true
+    upgradeAllSchema().then(res => {
+      if (res.data && res.data.locked) {
+        ElMessage.warning('已有升级任务在执行中，请稍后再试')
+        return
+      }
+      upgradeResults.value = (res.data && res.data.results) || []
+      upgradeResultOpen.value = true
+      getList()
+    }).finally(() => { upgrading.value = false })
+  }).catch(() => {})
+}
+
+function handleUpgradeTenant(row) {
+  upgrading.value = true
+  upgradeTenantSchema(row.tenantCode).then(res => {
+    if (res.data && res.data.locked) {
+      ElMessage.warning('已有升级任务在执行中，请稍后再试')
+      return
+    }
+    const applied = (res.data && res.data.applied) || []
+    ElMessage.success(applied.length ? `已应用 ${applied.length} 个脚本` : '已是最新，无需升级')
+    getList()
+  }).finally(() => { upgrading.value = false })
 }
 
 function handleAdd() {

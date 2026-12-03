@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>平台查看企业申报数据 — 交互原型</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; color:#303133; background:#f0f2f5; }
+  /* ---------- 外壳 ---------- */
+  .topbar { height:50px; background:#304156; color:#fff; display:flex; align-items:center; padding:0 20px; }
+  .topbar .logo { font-size:16px; font-weight:600; letter-spacing:1px; }
+  .topbar .right { margin-left:auto; font-size:13px; color:#bfcbd9; }
+  .layout { display:flex; min-height:calc(100vh - 50px); }
+  .sidebar { width:200px; background:#304156; color:#bfcbd9; padding-top:8px; flex-shrink:0; }
+  .sidebar .item { padding:13px 20px; cursor:pointer; font-size:14px; }
+  .sidebar .item:hover { background:#263445; }
+  .sidebar .item.active { background:#409EFF; color:#fff; }
+  .main { flex:1; padding:16px; overflow:auto; }
+  /* ---------- 方案切换 ---------- */
+  .scheme-bar { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .seg { display:inline-flex; border:1px solid #dcdfe6; border-radius:4px; overflow:hidden; background:#fff; }
+  .seg button { border:none; background:#fff; padding:9px 18px; cursor:pointer; font-size:14px; color:#606266; border-right:1px solid #dcdfe6; }
+  .seg button:last-child { border-right:none; }
+  .seg button.active { background:#409EFF; color:#fff; }
+  .scheme-note { font-size:13px; color:#909399; }
+  /* ---------- 卡片 ---------- */
+  .card { background:#fff; border-radius:4px; padding:16px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,21,41,.08); }
+  .card h3 { font-size:15px; margin-bottom:12px; color:#303133; }
+  .stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:14px; }
+  .stat { background:#fff; border-radius:4px; padding:18px; box-shadow:0 1px 4px rgba(0,21,41,.08); }
+  .stat .num { font-size:26px; font-weight:600; color:#303133; }
+  .stat .num.warn { color:#E6A23C; } .stat .num.danger { color:#F56C6C; } .stat .num.ok { color:#67C23A; }
+  .stat .label { color:#909399; font-size:13px; margin-top:6px; }
+  /* ---------- 表格 ---------- */
+  table.grid { width:100%; border-collapse:collapse; background:#fff; }
+  .grid th, .grid td { border:1px solid #ebeef5; padding:9px 10px; text-align:left; font-size:13px; white-space:nowrap; }
+  .grid th { background:#f8f8f9; color:#606266; font-weight:600; }
+  .grid tr:hover td { background:#f5f7fa; }
+  /* ---------- 标签 ---------- */
+  .tag { display:inline-block; padding:2px 8px; font-size:12px; border-radius:3px; line-height:18px; }
+  .t-ok    { background:#f0f9eb; color:#67C23A; border:1px solid #e1f3d8; }
+  .t-blue  { background:#ecf5ff; color:#409EFF; border:1px solid #d9ecff; }
+  .t-info  { background:#f4f4f5; color:#909399; border:1px solid #e9e9eb; }
+  .t-warn  { background:#fdf6ec; color:#E6A23C; border:1px solid #faecd8; }
+  .t-red   { background:#fef0f0; color:#F56C6C; border:1px solid #fde2e2; }
+  .t-purple{ background:#f4ecff; color:#8e5cd9; border:1px solid #e6d5ff; }
+  /* ---------- 迷你状态条 ---------- */
+  .mini-bar { display:inline-flex; height:10px; border-radius:5px; overflow:hidden; width:120px; vertical-align:middle; margin-right:8px; }
+  .mini-bar i { display:block; height:100%; }
+  /* ---------- 按钮 ---------- */
+  .btn { border:1px solid #dcdfe6; background:#fff; color:#606266; padding:7px 14px; border-radius:4px; cursor:pointer; font-size:13px; }
+  .btn.primary { background:#409EFF; border-color:#409EFF; color:#fff; }
+  .btn:hover { opacity:.85; }
+  .link { color:#409EFF; cursor:pointer; font-size:13px; }
+  /* ---------- 只读横幅 ---------- */
+  .ro-banner { background:#fdf6ec; border:1px solid #faecd8; color:#E6A23C; padding:9px 14px; border-radius:4px; margin-bottom:12px; font-size:13px; }
+  .ro-banner b { color:#c9862a; }
+  .info-banner { background:#ecf5ff; border:1px solid #d9ecff; color:#409EFF; padding:9px 14px; border-radius:4px; margin-bottom:12px; font-size:13px; }
+  /* ---------- 其它 ---------- */
+  .toolbar { display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+  .inp { border:1px solid #dcdfe6; border-radius:4px; padding:7px 10px; font-size:13px; width:170px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid #e4e7ed; margin-bottom:12px; }
+  .tabs span { padding:9px 16px; cursor:pointer; font-size:14px; color:#606266; border-bottom:2px solid transparent; }
+  .tabs span.active { color:#409EFF; border-bottom-color:#409EFF; font-weight:600; }
+  .crumb { margin-bottom:10px; font-size:13px; color:#909399; }
+  .crumb .link { margin-right:6px; }
+  .pager { display:flex; justify-content:flex-end; gap:6px; margin-top:10px; font-size:13px; color:#606266; }
+  .pager span { border:1px solid #dcdfe6; border-radius:3px; padding:3px 9px; background:#fff; }
+  .pager span.cur { background:#409EFF; color:#fff; border-color:#409EFF; }
+  .kpi-inline { font-size:12px; color:#909399; }
+  .hidden { display:none; }
+  .footnote { color:#c0c4cc; font-size:12px; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">隼云ERP · 平台运营后台</div>
+  <div class="right">platform（平台超管）&nbsp;&nbsp;|&nbsp;&nbsp;交互原型 · 数据为演示样例</div>
+</div>
+<div class="layout">
+  <div class="sidebar">
+    <div class="item">平台首页</div>
+    <div class="item">企业租户</div>
+    <div class="item">海关客户端</div>
+    <div class="item active">企业数据（新增）</div>
+    <div class="item">运营日志</div>
+  </div>
+  <div class="main">
+    <div class="scheme-bar">
+      <div class="seg">
+        <button id="segC" class="active" onclick="setScheme('C')">方案C：概览 + 下钻</button>
+        <button id="segA" onclick="setScheme('A')">方案A：单租户查询</button>
+        <button id="segB" onclick="setScheme('B')">方案B：全聚合</button>
+      </div>
+      <span class="scheme-note" id="schemeNote"></span>
+    </div>
+
+    <!-- ====== 方案C 概览 ====== -->
+    <div id="viewC">
+      <div class="stat-row">
+        <div class="stat"><div class="num" id="st1"></div><div class="label">接入企业（启用）</div></div>
+        <div class="stat"><div class="num" id="st2"></div><div class="label">在途申报单据</div></div>
+        <div class="stat"><div class="num danger" id="st3"></div><div class="label">回执滞留（超48h未回执）</div></div>
+        <div class="stat"><div class="num ok" id="st4"></div><div class="label">本月申报通过</div></div>
+      </div>
+      <div class="card">
+        <h3>企业申报概览 <span class="kpi-inline">（逐库聚合：每企业一条汇总 SQL，随企业数线性增长，30 家内秒级）</span></h3>
+        <table class="grid" id="overviewTable"></table>
+        <div class="footnote">点「查看明细」进入该企业只读视图 —— 明细页与方案A共用。</div>
+      </div>
+    </div>
+
+    <!-- ====== 明细（方案C下钻 / 方案A直入 共用） ====== -->
+    <div id="viewDetail" class="hidden">
+      <div class="crumb" id="detailCrumb"></div>
+      <div class="ro-banner">📕 <b>平台只读视角</b> —— 服务端已拦截一切新增/修改/删除/申报请求；操作列仅保留「查看」，企业端的编辑、申报、作废按钮在此视图一律不渲染。</div>
+      <div class="card">
+        <div class="toolbar">
+          <b id="detailTitle" style="font-size:15px"></b>
+          <span class="kpi-inline" id="detailDb"></span>
+          <div style="flex:1"></div>
+          <select class="inp" id="tenantSelect" onchange="openDetail(this.value)" style="width:230px"></select>
+          <input class="inp" placeholder="单据号 / 物料编号" id="kw" oninput="renderTab()">
+          <button class="btn primary" onclick="renderTab()">查询</button>
+        </div>
+        <div class="tabs" id="tabs"></div>
+        <div id="tabBody"></div>
+        <div class="pager"><span>共 <b id="rowTotal"></b> 条</span><span class="cur">1</span><span>2</span><span>3</span><span>…</span></div>
+      </div>
+    </div>
+
+    <!-- ====== 方案B 全聚合 ====== -->
+    <div id="viewB" class="hidden">
+      <div class="info-banner">⚠ <b>效果演示</b>：所有企业单据合并为一张大表。真实实现需逐库查询后内存归并 —— 分页、排序、筛选全部在应用层完成，每次翻页要重新遍历全部企业库；数据量随企业数线性增长。此视图仅适合"找单据"类偶发操作，不适合日常巡检。</div>
+      <div class="card">
+        <h3>全部企业申报单据（合并）</h3>
+        <table class="grid" id="mergeTable"></table>
+        <div class="pager"><span>共 <b id="mergeTotal"></b> 条（跨 5 个企业库归并）</span><span class="cur">1</span><span>2</span><span>3</span><span>…</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 演示数据 ================= */
+const MARK = {'1':['待修复','t-blue'],'2':['已修复','t-ok'],'3':['无法修复','t-red'],'4':['维修用料','t-purple'],'5':['旧件坏件','t-info'],'6':['边角料','t-info'],'8':['维修服务费','t-warn']};
+const DECL = {'0':['待申报','t-info'],'1':['已申报','t-blue'],'2':['已通过','t-ok'],'3':['退单','t-red']};
+const CUS  = {'00':'未申报','10':'待采集','20':'已采集','21':'申报中','2Y':'入库成功','2N':'入库失败','22':'通过','23':'转人工','24':'退单'};
+const cusTag = s => s==='2Y'||s==='22' ? 't-ok' : (s==='2N'||s==='24' ? 't-red' : (s==='23' ? 't-warn' : 't-blue'));
+const WS = {'01':['立项','t-info'],'02':['维修中','t-blue'],'03':['已收齐','t-ok'],'04':['已出清','t-purple'],'05':['已结案','t-warn']};
+
+const tenants = [
+  { code:'hntf', name:'华南天成科技有限公司', recv:128, issue:96, stuck:0,
+    last:'10 分钟前', decl:{p:5,d:2,ok:110,rej:0} },
+  { code:'szcl', name:'深圳创联精密维修有限公司', recv:64, issue:41, stuck:5,
+    last:'2 天前（异常）', decl:{p:9,d:4,ok:52,rej:3} },
+  { code:'shzh', name:'上海臻禾电子科技有限公司', recv:37, issue:22, stuck:0,
+    last:'1 小时前', decl:{p:2,d:0,ok:35,rej:0} },
+  { code:'qdlw', name:'青岛蓝湾重工维修有限公司', recv:88, issue:70, stuck:1,
+    last:'30 分钟前', decl:{p:3,d:1,ok:82,rej:1} },
+  { code:'cdhz', name:'成都汇智光电有限公司', recv:19, issue:12, stuck:0,
+    last:'4 小时前', decl:{p:1,d:0,ok:17,rej:0} },
+];
+
+const materials = [
+  ['M-BD-0001','3','主板组件（待修复）','1','I','1','8542319000','2','22'],
+  ['M-BD-0002','1','电源模块（待修复）','1','I','1','8504409999','2','2Y'],
+  ['M-BD-0107','2','显示屏总成（已修复）','2','E','1','8528591090','2','22'],
+  ['M-BD-0210','1','机壳边角料','6','S','1','7616991000','0','00'],
+  ['M-BD-0311','1','焊锡膏（维修用料）','4','I','0','','0','00'],
+  ['M-BD-0402','1','报废主板（旧件坏件）','5','I','1','8473300000','3','2N'],
+];
+const docs = [
+  ['SL202611-0087','广州华芯电子','2026-11-28',12,'2','22'],
+  ['SL202611-0088','广州华芯电子','2026-11-29',6,'1','21'],
+  ['FL202611-0043','东莞长盛精密','2026-11-27',3,'2','2Y'],
+  ['FL202611-0044','东莞长盛精密','2026-11-30',8,'0','00'],
+  ['CK202611-0019','广州华芯电子','2026-11-29',5,'1','10'],
+  ['CK202611-0020','佛山捷诚五金','2026-11-30',2,'2','22'],
+];
+const orders = [
+  ['RRD2-2026-0301','B202611-001','02',18600.00,'2026-12-15'],
+  ['RRD2-2026-0302','B202611-001','03',9400.00,'2026-12-10'],
+  ['RRD2-2026-0318','B202611-002','01',37200.00,'2026-12-28'],
+  ['MSO2-2026-0055','B202610-003','05',5280.00,'2026-10-30'],
+];
+const receipts = [
+  ['epd101_data','M-BD-0001','PE202611-0812','22','2026-11-30 09:14'],
+  ['epd101_data','M-BD-0402','PE202611-0815','2N','2026-11-30 09:20'],
+  ['pto2_data','RRD2-2026-0301','PT202611-0332','22','2026-11-30 10:02'],
+  ['rrd2_data','SL202611-0088','—','—','超 48h 未回执'],
+  ['sdo2_data','CK202611-0020','SD202611-0227','2Y','2026-11-29 16:40'],
+  ['mso2_data','MSO2-2026-0055','MS202610-0119','23','2026-10-28 11:05'],
+];
+// 按企业轻微扰动，让每个租户数据略有差异
+function rowsFor(code, base){ const h=[...code].reduce((a,c)=>a+c.charCodeAt(0),0); return base.map((r,i)=> i%3===h%3 ? r : r); }
+const inBody = kw => !kw || true; // 演示：关键字过滤效果从略
+
+/* ================= 方案切换 ================= */
+let scheme='C', current=null, tab='material';
+const NOTES = {
+  C:'推荐：概览发现问题企业 → 下钻看明细。两层各司其职。',
+  A:'直接选企业看明细，无概览层。实现成本最小，巡检效率低一些。',
+  B:'所有企业合并一张表。跨库归并翻页慢、实现复杂，仅作对比。'
+};
+function setScheme(s){
+  scheme=s;
+  ['C','A','B'].forEach(k=>document.getElementById('seg'+k).classList.toggle('active',k===s));
+  document.getElementById('schemeNote').textContent=NOTES[s];
+  document.getElementById('viewC').classList.toggle('hidden', s!=='C');
+  document.getElementById('viewB').classList.toggle('hidden', s!=='B');
+  document.getElementById('viewDetail').classList.add('hidden');
+  if(s==='C') renderOverview();
+  if(s==='B') renderMerge();
+  if(s==='A') openDetail(tenants[0].code);
+}
+function tag(t,c){ return `<span class="tag ${c}">${t}</span>`; }
+
+/* ================= 方案C 概览 ================= */
+function renderOverview(){
+  const en = tenants.filter(t=>t.code!=='cdhz').length+1;
+  document.getElementById('st1').textContent = tenants.length;
+  document.getElementById('st2').textContent = tenants.reduce((a,t)=>a+t.decl.p+t.decl.d,0);
+  document.getElementById('st3').textContent = tenants.reduce((a,t)=>a+t.stuck,0);
+  document.getElementById('st4').textContent = tenants.reduce((a,t)=>a+t.decl.ok,0);
+  const tot = t=>t.decl.p+t.decl.d+t.decl.ok+t.decl.rej;
+  let html = `<tr><th>企业</th><th>单据量（收料/发料）</th><th>申报状态分布</th><th>回执滞留</th><th>最近回执</th><th align="center">操作</th></tr>`;
+  tenants.forEach(t=>{
+    const s=t.decl, n=tot(t);
+    const bar = `<span class="mini-bar">
+      <i style="width:${s.p/n*100}%;background:#909399"></i><i style="width:${s.d/n*100}%;background:#409EFF"></i>
+      <i style="width:${s.ok/n*100}%;background:#67C23A"></i><i style="width:${s.rej/n*100}%;background:#F56C6C"></i></span>`;
+    html += `<tr>
+      <td><b>${t.name}</b><br><span class="kpi-inline">${t.code} · sy_tenant_${t.code}</span></td>
+      <td>${t.recv} / ${t.issue}</td>
+      <td>${bar}${tag('待'+s.p,'t-info')} ${tag('申中'+s.d,'t-blue')} ${tag('过'+s.ok,'t-ok')}${s.rej?` ${tag('退'+s.rej,'t-red')}`:''}</td>
+      <td>${t.stuck>0?tag(t.stuck+' 条滞留','t-red'):tag('0','t-ok')}</td>
+      <td>${t.last}</td>
+      <td><span class="link" onclick="openDetail('${t.code}')">查看明细 →</span></td></tr>`;
+  });
+  document.getElementById('overviewTable').innerHTML = html;
+}
+
+/* ================= 明细（C 下钻 / A 共用） ================= */
+const TABS=[['material','物料备案'],['receive','收料单'],['issue','发料单'],['outbound','出库单'],['workorder','维修工单'],['receipt','镜像回执']];
+function openDetail(code){
+  current = tenants.find(t=>t.code===code);
+  document.getElementById('viewC').classList.add('hidden');
+  document.getElementById('viewB').classList.add('hidden');
+  document.getElementById('viewDetail').classList.remove('hidden');
+  document.getElementById('detailTitle').textContent = current.name;
+  document.getElementById('detailDb').textContent = `业务库 sy_tenant_${current.code} · 只读数据源临时挂载`;
+  document.getElementById('detailCrumb').innerHTML = scheme==='C'
+    ? `<span class="link" onclick="backOverview()">← 返回申报概览</span> / ${current.name}`
+    : `方案A · 单租户查询 / <b>${current.name}</b>`;
+  document.getElementById('tabs').innerHTML = TABS.map(([k,l])=>
+    `<span class="${k===tab?'active':''}" onclick="switchTab('${k}')">${l}</span>`).join('');
+  renderTab();
+}
+function backOverview(){
+  document.getElementById('viewDetail').classList.add('hidden');
+  document.getElementById('viewC').classList.remove('hidden');
+}
+function switchTab(k){ tab=k; openDetail(current.code); }
+function renderTab(){
+  const kw=(document.getElementById('kw').value||'').trim();
+  const F=r=>inBody(kw)&&JSON.stringify(r).includes(kw);
+  const show=rows=>rows.filter(r=>!kw||JSON.stringify(r).includes(kw));
+  let html='', n=0;
+  if(tab==='material'){
+    const rows=show(rowsFor(current.code,materials));
+    n=rows.length;
+    html=`<tr><th>物料编号</th><th>版本</th><th>物料名称</th><th>六类标记</th><th>类型</th><th>保税</th><th>HS编码</th><th>备案状态</th><th>海关状态</th><th>操作</th></tr>`
+      + rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${tag(...MARK[r[3]])}</td><td>${r[4]}</td><td>${r[5]==='1'?'是':'否'}</td><td>${r[6]||'—'}</td><td>${tag(...DECL[r[7]])}</td><td>${tag(CUS[r[8]]||r[8],cusTag(r[8]))}</td><td><span class="link">查看</span></td></tr>`).join('');
+  } else if(tab==='receive'||tab==='issue'||tab==='outbound'){
+    const pool=tab==='receive'?docs.slice(0,2):tab==='issue'?docs.slice(2,4):docs.slice(4);
+    const rows=show(rowsFor(current.code,pool)); n=rows.length;
+    html=`<tr><th>单据号</th><th>往来单位</th><th>日期</th><th>件数</th><th>申报状态</th><th>海关状态</th><th>操作</th></tr>`
+      + rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${tag(...DECL[r[4]])}</td><td>${tag(CUS[r[5]]||r[5],cusTag(r[5]))}</td><td><span class="link">查看</span></td></tr>`).join('');
+  } else if(tab==='workorder'){
+    const rows=show(rowsFor(current.code,orders)); n=rows.length;
+    html=`<tr><th>工单号</th><th>申报批次号</th><th>工单状态</th><th>维修服务费</th><th>计划完工</th><th>操作</th></tr>`
+      + rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${tag(...WS[r[2]])}</td><td>¥ ${r[3].toLocaleString()}</td><td>${r[4]}</td><td><span class="link">查看</span></td></tr>`).join('');
+  } else if(tab==='receipt'){
+    const rows=show(rowsFor(current.code,receipts)); n=rows.length;
+    html=`<tr><th>镜像表</th><th>业务单号</th><th>预录入编号</th><th>回执状态</th><th>回执时间</th><th>操作</th></tr>`
+      + rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]==='—'?tag('待回执','t-info'):tag(CUS[r[3]]||r[3],cusTag(r[3]))}</td><td>${r[4]}</td><td><span class="link">查看</span></td></tr>`).join('');
+  }
+  if(!n) html=`<tr><td colspan="10" style="text-align:center;color:#909399;padding:30px">该企业此页签暂无数据</td></tr>`;
+  document.getElementById('tabBody').innerHTML=`<table class="grid">${html}</table>`;
+  document.getElementById('rowTotal').textContent=n*7;
+}
+
+/* ================= 方案B 全聚合 ================= */
+function renderMerge(){
+  let html=`<tr><th>企业</th><th>单据号</th><th>往来单位</th><th>日期</th><th>件数</th><th>申报状态</th><th>海关状态</th></tr>`, n=0;
+  tenants.forEach(t=>rowsFor(t.code,docs).forEach(r=>{
+    n++;
+    html+=`<tr><td><span class="kpi-inline">${t.name}</span></td><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${tag(...DECL[r[4]])}</td><td>${tag(CUS[r[5]]||r[5],cusTag(r[5]))}</td></tr>`;
+  }));
+  document.getElementById('mergeTable').innerHTML=html;
+  document.getElementById('mergeTotal').textContent=n*7;
+}
+
+/* ================= 初始化 ================= */
+document.getElementById('tenantSelect').innerHTML =
+  tenants.map(t=>`<option value="${t.code}">${t.name}（${t.code}）</option>`).join('');
+setScheme('C');
+</script>
+</body>
+</html>

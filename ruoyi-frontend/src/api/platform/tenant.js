@@ -23,3 +23,28 @@ export function updateClient(data) {
 export function resetMirrorPassword(tenantId) {
   return request({ url: `/platform/client/${tenantId}/reset-password`, method: 'post' })
 }
+
+// 平台运营看板（首页）：租户/用户/单量/客户端跨租户聚合统计
+export function platformDashboard() {
+  return request({ url: '/platform/dashboard/stats', method: 'get' })
+}
+
+// 生成企业海关客户端隧道接入包（zip 以 Base64 返回，前端解码保存）
+export function makeTunnelPackage(tenantId, data) {
+  return request({ url: `/platform/client/${tenantId}/tunnel-package`, method: 'post', data })
+}
+
+// 各租户业务库/镜像库当前结构版本与待升级脚本数（只读）
+export function schemaStatus() {
+  return request({ url: '/platform/schema/status', method: 'get' })
+}
+
+// 全部启用租户批量执行结构增量升级
+export function upgradeAllSchema() {
+  return request({ url: '/platform/schema/upgrade', method: 'post' })
+}
+
+// 单租户执行结构增量升级（失败重试 / 存量库补打基线标记）
+export function upgradeTenantSchema(tenantCode) {
+  return request({ url: `/platform/schema/upgrade/${tenantCode}`, method: 'post' })
+}

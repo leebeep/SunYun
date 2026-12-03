@@ -101,7 +101,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host '    Docker 守护进程 OK' -ForegroundColor Green
 
 # ---------- 2. MySQL / Redis 容器 ----------
-Write-Host '==> [2/4] 启动 MySQL(3307)/Redis(6380) 容器...' -ForegroundColor Cyan
+Write-Host '==> [2/4] 启动 MySQL(3308)/Redis(6381) 容器...' -ForegroundColor Cyan
 Push-Location $root
 docker compose up -d 2>&1 | Out-Null
 Pop-Location
@@ -109,7 +109,8 @@ $deadline = (Get-Date).AddSeconds(120)
 $healthy = 0
 do {
     Start-Sleep 5
-    $healthy = (docker ps --filter "name=br-" --format "{{.Names}} {{.Status}}" | Select-String "healthy" -SimpleMatch).Count
+    # 容器名来自 docker-compose.yml 的 container_name（sunyun-mysql / sunyun-redis），勿按服务名过滤
+    $healthy = (docker ps --filter "name=sunyun-" --format "{{.Names}} {{.Status}}" | Select-String "healthy" -SimpleMatch).Count
 } while ($healthy -lt 2 -and (Get-Date) -lt $deadline)
 if ($healthy -lt 2) { Write-Host '[X] 容器未就绪' -ForegroundColor Red; exit 1 }
 Write-Host '    MySQL / Redis healthy' -ForegroundColor Green

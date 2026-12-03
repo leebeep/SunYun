@@ -24,12 +24,19 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="公钥指纹" min-width="180">
+        <template #default="{ row }">
+          <span v-if="row.sshKeyFingerprint" class="fp">{{ row.sshKeyFingerprint }}</span>
+          <span v-else class="fp-none">未签发</span>
+        </template>
+      </el-table-column>
       <el-table-column label="最近客户端回执心跳" prop="lastHeartbeatTime" width="170">
         <template #default="{ row }">{{ row.lastHeartbeatTime || '暂无回执' }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="210" align="center">
+      <el-table-column label="操作" width="280" align="center">
         <template #default="{ row }">
           <el-button link type="primary" @click="handleEdit(row)">配置隧道</el-button>
+          <el-button link type="success" @click="handlePkg(row)">生成安装包</el-button>
           <el-button link type="warning" @click="handleResetPwd(row)">重置镜像密码</el-button>
         </template>
       </el-table-column>
@@ -55,11 +62,52 @@
         <el-button type="primary" @click="submitEdit">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 生成隧道安装包：参数确认 -->
+    <el-dialog title="生成隧道安装包" v-model="pkgOpen" width="520px">
+      <el-alert type="info" :closable="false" class="pkg-tip"
+        title="每次生成新的 SSH 密钥对并打包客户端脚本（zip 含私钥，一次性交付）。生成后先在网关机用公钥建账号，再把包发给企业安装。" />
+      <el-form :model="pkgForm" label-width="120px" style="margin-top: 12px">
+        <el-form-item label="租户简码"><el-input v-model="pkgForm.tenantCode" disabled /></el-form-item>
+        <el-form-item label="隧道网关地址">
+          <el-input v-model="pkgForm.server" placeholder="如 saas.sunyunerp.com" />
+        </el-form-item>
+        <el-form-item label="网关 SSH 端口"><el-input-number v-model="pkgForm.sport" :min="1" :max="65535" /></el-form-item>
+        <el-form-item label="网关 MySQL 端口"><el-input-number v-model="pkgForm.rport" :min="1" :max="65535" /></el-form-item>
+        <el-form-item label="企业本地端口"><el-input-number v-model="pkgForm.lport" :min="1" :max="65535" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pkgOpen = false">取消</el-button>
+        <el-button type="primary" :loading="pkgLoading" @click="submitPkg">生成并下载</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 生成结果：公钥/指纹 + 下载 -->
+    <el-dialog title="隧道安装包已生成" v-model="pkgResultOpen" width="640px">
+      <el-alert type="warning" :closable="false" title="先建服务端账号，再交付 zip（顺序不能反）；zip 内含私钥，请勿再解包留档。"
+        description="① 把下方公钥内容存为 .pub 文件传到网关机，执行提示中的 add-tunnel-user.sh 命令；② 把 zip 交给企业照包内 README.txt 安装。" />
+      <el-descriptions :column="1" size="small" border style="margin-top: 12px">
+        <el-descriptions-item label="安装包文件">{{ pkgResult.fileName }}</el-descriptions-item>
+        <el-descriptions-item label="公钥指纹">
+          <span class="fp">{{ pkgResult.fingerprint }}</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="下一步命令"><code class="pkg-hint">{{ pkgResult.hint }}</code></el-descriptions-item>
+        <el-descriptions-item label="公钥内容">
+          <div class="pub-wrap">
+            <code class="pub-text">{{ pkgResult.publicKey }}</code>
+          </div>
+        </el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button @click="copyPubKey">复制公钥</el-button>
+        <el-button type="primary" @click="downloadZip">下载 zip 安装包</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="PlatformClient">
-import { listClients, updateClient, resetMirrorPassword } from '@/api/platform/tenant'
+import { listClients, updateClient, resetMirrorPassword, makeTunnelPackage } from '@/api/platform/tenant'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const loading = ref(false)
@@ -67,6 +115,13 @@ const tenantCode = ref('')
 const clientList = ref([])
 const open = ref(false)
 const form = ref({})
+
+const pkgOpen = ref(false)
+const pkgLoading = ref(false)
+const pkgResultOpen = ref(false)
+const pkgForm = ref({})
+const pkgRow = ref({})
+const pkgResult = ref({})
 
 function getList() {
   loading.value = true
@@ -97,5 +152,90 @@ function handleResetPwd(row) {
   })
 }
 
+// ---------- 隧道安装包 ----------
+function handlePkg(row) {
+  pkgRow.value = row
+  pkgForm.value = {
+    tenantCode: row.tenantCode,
+    server: row.tunnelHost || '',
+    sport: row.tunnelPort || 22,
+    rport: 3307,
+    lport: 3307
+  }
+  pkgOpen.value = true
+}
+
+function submitPkg() {
+  if (!pkgForm.value.server) {
+    ElMessage.warning('请填写隧道网关地址')
+    return
+  }
+  pkgLoading.value = true
+  makeTunnelPackage(pkgRow.value.tenantId, {
+    server: pkgForm.value.server,
+    sport: pkgForm.value.sport,
+    rport: pkgForm.value.rport,
+    lport: pkgForm.value.lport
+  }).then(res => {
+    pkgResult.value = res.data || {}
+    pkgOpen.value = false
+    pkgResultOpen.value = true
+    getList()
+  }).finally(() => { pkgLoading.value = false })
+}
+
+function downloadZip() {
+  const bin = atob(pkgResult.value.zipBase64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  const blob = new Blob([bytes], { type: 'application/zip' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = pkgResult.value.fileName || 'tunnel-package.zip'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+async function copyPubKey() {
+  try {
+    await navigator.clipboard.writeText(pkgResult.value.publicKey || '')
+    ElMessage.success('公钥已复制')
+  } catch {
+    ElMessage.warning('复制失败，请手动选择公钥内容复制')
+  }
+}
+
 getList()
 </script>
+
+<style scoped>
+.fp {
+  font-family: monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+.fp-none {
+  color: var(--el-text-color-placeholder);
+}
+.pkg-tip :deep(.el-alert__title) { white-space: normal; line-height: 1.6; }
+.pkg-hint {
+  font-size: 12px;
+  word-break: break-all;
+  white-space: normal;
+}
+.pub-wrap {
+  max-height: 96px;
+  overflow-y: auto;
+  background: var(--el-fill-color-light);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.pub-text {
+  font-size: 12px;
+  word-break: break-all;
+  white-space: normal;
+}
+</style>

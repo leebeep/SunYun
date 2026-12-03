@@ -62,3 +62,6 @@ export const syncBoard = () => request({ url: '/bonded/declare/sync-board', meth
 
 // 首页工作台统计
 export const dashboardStats = () => request({ url: '/bonded/dashboard/stats', method: 'get' })
+
+// 当前企业开户信息（首页企业信息核实卡）
+export const tenantInfo = () => request({ url: '/bonded/dashboard/tenant-info', method: 'get' })

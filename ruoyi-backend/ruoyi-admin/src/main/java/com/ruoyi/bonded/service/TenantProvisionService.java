@@ -1,11 +1,21 @@
 package com.ruoyi.bonded.service;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,7 +59,7 @@ public class TenantProvisionService
         "sql/br_upgrade_ent_admin_role.sql"
     };
 
-    private static final String MIRROR_INIT_SCRIPT = "sql/sy_mirror_schema.sql";
+    private static final String MIRROR_INIT_SCRIPT = "sql/br_mirror_schema.sql";
 
     @Autowired
     private SysTenantMapper sysTenantMapper;
@@ -63,6 +73,9 @@ public class TenantProvisionService
 
     @Autowired
     private TokenService tokenService;
+
+    @Autowired
+    private TenantSchemaUpgradeService schemaUpgradeService;
 
     public List<SysTenant> listTenants(SysTenant query)
     {
@@ -136,6 +149,9 @@ public class TenantProvisionService
             // 3. 初始化镜像库（仅 5 张海关镜像表）
             conn.setCatalog(mirrorDb);
             ScriptUtils.executeSqlScript(conn, new ClassPathResource(MIRROR_INIT_SCRIPT));
+
+            // 3.1 登记结构基线版本并执行待升级增量脚本（schema 版本管理，见 TenantSchemaUpgradeService）
+            schemaUpgradeService.bootstrapAndUpgrade(conn, bizDb, mirrorDb, operator);
 
             // 4. 创建最小权限 MySQL 账号（仅授予 sy_mirror_<code>.* 的 SELECT, INSERT, UPDATE）
             conn.setCatalog("sy_platform");
@@ -259,6 +275,201 @@ public class TenantProvisionService
         res.put("mirrorDbUser", client.getMirrorDbUser());
         res.put("mirrorDbPassword", newPwd);
         return res;
+    }
+
+    /**
+     * 生成企业海关客户端隧道接入包（deploy/tunnel/make-package.sh 的页面化版本）：
+     * 每次生成新 ed25519 密钥对，按模板填充 config 打成 zip（含私钥，一次性交付），
+     * 公钥指纹入库登记并置隧道状态为已启用。
+     * 注意顺序：先拿返回的公钥在网关机上跑 add-tunnel-user.sh 建服务端账号，再把 zip 交给企业安装。
+     *
+     * @param server 隧道网关地址（空则取台账已配置的 tunnelHost）
+     * @param sport  网关 SSH 端口（空则取台账 tunnelPort，默认 22）
+     * @param rport  网关侧 MySQL 端口（生产 127.0.0.1:3307，默认 3307）
+     * @param lport  企业本地回环端口（默认 3307）
+     */
+    public Map<String, Object> makeTunnelPackage(Long tenantId, String server, Integer sport, Integer rport, Integer lport)
+    {
+        SysTenantCustomsClient client = sysTenantMapper.selectClientByTenantId(tenantId);
+        if (client == null)
+        {
+            throw new ServiceException("未找到该租户的海关客户端配置");
+        }
+        SysTenant tenant = sysTenantMapper.selectById(tenantId);
+        String ent = client.getTenantCode();
+        String host = StringUtils.isNotEmpty(server) ? server.trim() : StringUtils.trimToEmpty(client.getTunnelHost());
+        if (StringUtils.isEmpty(host))
+        {
+            throw new ServiceException("请先填写隧道网关地址（服务器 EIP 或域名）");
+        }
+        int sportV = sport != null ? sport : (client.getTunnelPort() != null ? client.getTunnelPort() : 22);
+        int rportV = rport != null ? rport : 3307;
+        int lportV = lport != null ? lport : 3307;
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
+        String pkgName = "br-tunnel-" + ent + "-" + stamp;
+
+        // 模板目录：优先环境变量 SYYN_TUNNEL_TEMPLATE_DIR，其次仓库相对路径（后端工作目录为 ruoyi-backend）
+        Path tplDir = resolveTemplateDir();
+        String configTxt, installPs1, tunnelPs1, readmeTxt;
+        try
+        {
+            configTxt = readFile(tplDir.resolve("config.txt.tmpl"))
+                    .replace("__BR_SERVER__", host).replace("__BR_ENT__", ent)
+                    .replace("__BR_SPORT__", String.valueOf(sportV))
+                    .replace("__BR_RPORT__", String.valueOf(rportV))
+                    .replace("__BR_LPORT__", String.valueOf(lportV));
+            installPs1 = readFile(tplDir.resolve("install.ps1")).replace("__BR_ENT__", ent);
+            tunnelPs1 = readFile(tplDir.resolve("tunnel.ps1"));
+            readmeTxt = readFile(tplDir.resolve("README.txt"));
+        }
+        catch (IOException e)
+        {
+            throw new ServiceException("隧道模板缺失（" + tplDir + "）：" + e.getMessage());
+        }
+
+        // 每企业一把新钥匙；ed25519 短、快，Windows OpenSSH 客户端原生支持
+        Path workDir = null;
+        Map<String, Object> res;
+        try
+        {
+            workDir = Files.createTempDirectory("sy-tunnel-" + ent + "-");
+            Path keyFile = workDir.resolve("id_br_tunnel");
+            runCommand("ssh-keygen", "-t", "ed25519", "-N", "", "-C", pkgName, "-f", keyFile.toString(), "-q");
+            String publicKey = Files.readString(keyFile.resolveSibling("id_br_tunnel.pub"), StandardCharsets.UTF_8).trim();
+            String fingerprint = sshKeyFingerprint(keyFile.resolveSibling("id_br_tunnel.pub"));
+
+            byte[] zip = buildZip(Map.of("id_br_tunnel", keyFile), Map.of(
+                    "config.txt", configTxt,
+                    "install.ps1", installPs1,
+                    "tunnel.ps1", tunnelPs1,
+                    "README.txt", readmeTxt));
+
+            SysTenantCustomsClient upd = new SysTenantCustomsClient();
+            upd.setTenantId(tenantId);
+            upd.setSshKeyFingerprint(fingerprint);
+            upd.setTunnelStatus("1");
+            upd.setLastIssuedTime(new Date());
+            sysTenantMapper.updateClient(upd);
+            recordLog(SecurityUtils.getUsername(), ent, "MAKE_TUNNEL_PACKAGE",
+                    "生成隧道接入包 " + pkgName + ".zip，指纹=" + fingerprint, "0", "");
+
+            res = new HashMap<>();
+            res.put("fileName", pkgName + ".zip");
+            res.put("zipBase64", Base64.getEncoder().encodeToString(zip));
+            res.put("fingerprint", fingerprint);
+            res.put("publicKey", publicKey);
+            res.put("pubFileName", pkgName + ".pub");
+            res.put("hint", "先在网关机执行 add-tunnel-user.sh " + ent + " " + pkgName + ".pub " + rportV
+                    + " 建服务端账号，再把 zip 交给企业安装（顺序不能反）");
+        }
+        catch (IOException | InterruptedException e)
+        {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            throw new ServiceException("生成隧道接入包失败：" + e.getMessage());
+        }
+        finally
+        {
+            if (workDir != null)
+            {
+                deleteQuietly(workDir);
+            }
+        }
+        return res;
+    }
+
+    /** 模板目录定位：环境变量 → ../deploy/tunnel/client（jar 以 ruoyi-backend 为工作目录时）→ deploy/tunnel/client */
+    private Path resolveTemplateDir()
+    {
+        String env = System.getenv("SYYN_TUNNEL_TEMPLATE_DIR");
+        if (StringUtils.isNotEmpty(env))
+        {
+            return Path.of(env);
+        }
+        Path[] candidates = { Path.of("../deploy/tunnel/client"), Path.of("deploy/tunnel/client") };
+        for (Path p : candidates)
+        {
+            if (Files.exists(p.resolve("config.txt.tmpl")))
+            {
+                return p;
+            }
+        }
+        return candidates[0];
+    }
+
+    private String readFile(Path p) throws IOException
+    {
+        return Files.readString(p, StandardCharsets.UTF_8);
+    }
+
+    private void runCommand(String... cmd) throws IOException, InterruptedException
+    {
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (var is = p.getInputStream())
+        {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) > 0)
+            {
+                out.write(buf, 0, n);
+            }
+        }
+        if (!p.waitFor(30, TimeUnit.SECONDS) || p.exitValue() != 0)
+        {
+            throw new ServiceException("命令 " + cmd[0] + " 执行失败：" + out.toString(StandardCharsets.UTF_8).trim());
+        }
+    }
+
+    /** ssh-keygen -lf 输出形如 "256 SHA256:xxxx comment (ED25519)"，取第 2 列指纹 */
+    private String sshKeyFingerprint(Path pubFile) throws IOException, InterruptedException
+    {
+        Process p = new ProcessBuilder("ssh-keygen", "-lf", pubFile.toString()).redirectErrorStream(true).start();
+        String line;
+        try (var is = p.getInputStream(); var reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(is, StandardCharsets.UTF_8)))
+        {
+            line = reader.readLine();
+        }
+        p.waitFor(30, TimeUnit.SECONDS);
+        if (line == null || !line.contains("SHA256:"))
+        {
+            throw new ServiceException("读取公钥指纹失败：" + StringUtils.nvl(line, "无输出"));
+        }
+        return line.split("\\s+")[1];
+    }
+
+    private byte[] buildZip(Map<String, Path> rawFiles, Map<String, String> textFiles) throws IOException
+    {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bos))
+        {
+            for (Map.Entry<String, String> e : textFiles.entrySet())
+            {
+                zip.putNextEntry(new ZipEntry(e.getKey()));
+                zip.write(e.getValue().getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+            for (Map.Entry<String, Path> e : rawFiles.entrySet())
+            {
+                zip.putNextEntry(new ZipEntry(e.getKey()));
+                zip.write(Files.readAllBytes(e.getValue()));
+                zip.closeEntry();
+            }
+        }
+        return bos.toByteArray();
+    }
+
+    private void deleteQuietly(Path dir)
+    {
+        try (var walk = Files.walk(dir))
+        {
+            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try { Files.delete(p); } catch (IOException ignored) { }
+            });
+        }
+        catch (IOException ignored)
+        {
+        }
     }
 
     public List<SysPlatformOperLog> listOperLogs(String tenantCode)
