@@ -86,3 +86,16 @@ CREATE TABLE IF NOT EXISTS `sys_platform_oper_log` (
 -- 初始化默认平台超级管理员：账号 platform_admin，默认密码 admin123（生产环境请立即修改）
 INSERT IGNORE INTO `sys_platform_user` (`user_id`, `user_name`, `nick_name`, `password`, `status`, `remark`)
 VALUES (1, 'platform_admin', '平台超级管理员', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '0', '默认平台超管');
+
+-- 5. 平台参数配置表（键值，如隧道网关平台默认地址）
+CREATE TABLE IF NOT EXISTS `sys_platform_config` (
+  `config_key`   VARCHAR(64)  NOT NULL COMMENT '参数键',
+  `config_value` VARCHAR(500) DEFAULT '' COMMENT '参数值',
+  `remark`       VARCHAR(255) DEFAULT '' COMMENT '说明',
+  `update_by`    VARCHAR(64)  DEFAULT '' COMMENT '更新者',
+  `update_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`config_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SaaS平台参数配置表';
+
+INSERT IGNORE INTO `sys_platform_config` (`config_key`, `config_value`, `remark`)
+VALUES ('platform.tunnel.host', '', '隧道网关平台默认地址（域名或IP，可带端口），生成隧道包时兜底');

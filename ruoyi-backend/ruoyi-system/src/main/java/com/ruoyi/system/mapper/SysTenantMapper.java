@@ -45,4 +45,8 @@ public interface SysTenantMapper
     int insertPlatformOperLog(SysPlatformOperLog log);
 
     List<SysPlatformOperLog> selectPlatformOperLogList(@Param("tenantCode") String tenantCode);
+
+    String selectPlatformConfigValue(@Param("configKey") String configKey);
+
+    int upsertPlatformConfig(@Param("configKey") String configKey, @Param("configValue") String configValue, @Param("updateBy") String updateBy);
 }

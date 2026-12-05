@@ -7,6 +7,9 @@
       <el-form-item>
         <el-button type="primary" icon="Search" @click="getList">查询</el-button>
       </el-form-item>
+      <el-form-item>
+        <el-button icon="Setting" @click="openGateway">平台默认网关</el-button>
+      </el-form-item>
     </el-form>
 
     <el-table v-loading="loading" :data="clientList" border>
@@ -55,7 +58,9 @@
             <el-option label="已吊销" value="2" />
           </el-select>
         </el-form-item>
-        <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="建议登记装机情况，如：装2台，申报室01主机、财务室02备机" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="open = false">取消</el-button>
@@ -103,11 +108,25 @@
         <el-button type="primary" @click="downloadZip">下载 zip 安装包</el-button>
       </template>
     </el-dialog>
+
+    <!-- 平台默认隧道网关：配一次全平台生效 -->
+    <el-dialog title="平台默认隧道网关" v-model="gwOpen" width="480px">
+      <el-alert type="info" :closable="false" title="配置一次、全平台生效：各租户生成隧道安装包时的默认网关地址（租户台账里单独填写的值优先）。" />
+      <el-form label-width="90px" style="margin-top: 12px">
+        <el-form-item label="网关地址">
+          <el-input v-model="gwServer" placeholder="域名或IP，可带端口，如 saas.sunyunerp.com" clearable />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="gwOpen = false">取消</el-button>
+        <el-button type="primary" :loading="gwLoading" @click="submitGateway">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="PlatformClient">
-import { listClients, updateClient, resetMirrorPassword, makeTunnelPackage } from '@/api/platform/tenant'
+import { listClients, updateClient, resetMirrorPassword, makeTunnelPackage, getTunnelDefault, saveTunnelDefault } from '@/api/platform/tenant'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const loading = ref(false)
@@ -122,6 +141,8 @@ const pkgResultOpen = ref(false)
 const pkgForm = ref({})
 const pkgRow = ref({})
 const pkgResult = ref({})
+// 平台默认网关地址（环境变量 SYYN_TUNNEL_HOST），租户台账没配时用它预填
+const tunnelDefault = ref({})
 
 function getList() {
   loading.value = true
@@ -157,7 +178,7 @@ function handlePkg(row) {
   pkgRow.value = row
   pkgForm.value = {
     tenantCode: row.tenantCode,
-    server: row.tunnelHost || '',
+    server: row.tunnelHost || tunnelDefault.value.server || '',
     sport: row.tunnelPort || 22,
     rport: 3307,
     lport: 3307
@@ -208,7 +229,27 @@ async function copyPubKey() {
   }
 }
 
+// ---------- 平台默认隧道网关 ----------
+const gwOpen = ref(false)
+const gwLoading = ref(false)
+const gwServer = ref('')
+
+function openGateway() {
+  gwServer.value = tunnelDefault.value.server || ''
+  gwOpen.value = true
+}
+
+function submitGateway() {
+  gwLoading.value = true
+  saveTunnelDefault({ server: gwServer.value }).then(() => {
+    tunnelDefault.value = { server: (gwServer.value || '').trim() }
+    ElMessage.success('已保存，各租户生成隧道包时自动带出')
+    gwOpen.value = false
+  }).finally(() => { gwLoading.value = false })
+}
+
 getList()
+getTunnelDefault().then(res => { tunnelDefault.value = res.data || {} })
 </script>
 
 <style scoped>

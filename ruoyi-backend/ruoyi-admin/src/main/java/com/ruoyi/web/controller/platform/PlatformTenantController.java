@@ -1,5 +1,6 @@
 package com.ruoyi.web.controller.platform;
 
+import java.util.HashMap;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -138,6 +139,25 @@ public class PlatformTenantController
         TunnelPackageReq body = req != null ? req : new TunnelPackageReq();
         return AjaxResult.success(provisionService.makeTunnelPackage(
                 tenantId, body.getServer(), body.getSport(), body.getRport(), body.getLport()));
+    }
+
+    /** 隧道网关平台默认地址（后台配置一次全平台生效；未配置时回退环境变量 SYYN_TUNNEL_HOST） */
+    @GetMapping("/tunnel/default")
+    public AjaxResult tunnelDefault()
+    {
+        requirePlatformAdmin();
+        Map<String, Object> def = new HashMap<>();
+        def.put("server", provisionService.getPlatformTunnelHost());
+        return AjaxResult.success(def);
+    }
+
+    /** 配置隧道网关平台默认地址 */
+    @PutMapping("/tunnel/default")
+    public AjaxResult saveTunnelDefault(@RequestBody Map<String, String> body)
+    {
+        requirePlatformAdmin();
+        provisionService.savePlatformTunnelHost(body != null ? body.get("server") : null);
+        return AjaxResult.success();
     }
 
     public static class TunnelPackageReq

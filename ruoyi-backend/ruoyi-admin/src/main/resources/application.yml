@@ -134,9 +134,12 @@ pagehelper:
 # Springdoc配置
 springdoc:
   api-docs:
+    # 接口文档默认关闭（此前 /v3/api-docs、/swagger-ui 对匿名全量暴露，属公网攻击面）；
+    # 开发需要时设环境变量 SWAGGER_ENABLED=true 后重启
+    enabled: ${SWAGGER_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
-    enabled: true
+    enabled: ${SWAGGER_ENABLED:false}
     path: /swagger-ui.html
     tags-sorter: alpha
   group-configs:

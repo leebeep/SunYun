@@ -19,12 +19,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.tenant.TenantContextHolder;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.SysCache;
 
 /**
  * 缓存监控
- * 
+ *
+ * SaaS 隔离：租户身份仅允许操作 sy:{本企业}:* 前缀的键；全局服务信息（GET /monitor/cache）
+ * 由 PlatformOnlyPathInterceptor 限定平台身份。
+ *
  * @author ruoyi
  */
 @RestController
@@ -81,7 +86,7 @@ public class CacheController
     @GetMapping("/getKeys/{cacheName}")
     public AjaxResult getCacheKeys(@PathVariable String cacheName)
     {
-        Set<String> cacheKeys = redisTemplate.keys(cacheName + "*");
+        Set<String> cacheKeys = redisTemplate.keys(scopedKeyPattern(cacheName));
         return AjaxResult.success(new TreeSet<>(cacheKeys));
     }
 
@@ -89,6 +94,7 @@ public class CacheController
     @GetMapping("/getValue/{cacheName}/{cacheKey}")
     public AjaxResult getCacheValue(@PathVariable String cacheName, @PathVariable String cacheKey)
     {
+        cacheKey = requireOwnCacheKey(cacheKey);
         String cacheValue = redisTemplate.opsForValue().get(cacheKey);
         SysCache sysCache = new SysCache(cacheName, cacheKey, cacheValue);
         return AjaxResult.success(sysCache);
@@ -98,7 +104,7 @@ public class CacheController
     @DeleteMapping("/clearCacheName/{cacheName}")
     public AjaxResult clearCacheName(@PathVariable String cacheName)
     {
-        Collection<String> cacheKeys = redisTemplate.keys(cacheName + "*");
+        Collection<String> cacheKeys = redisTemplate.keys(scopedKeyPattern(cacheName));
         redisTemplate.delete(cacheKeys);
         return AjaxResult.success();
     }
@@ -107,6 +113,7 @@ public class CacheController
     @DeleteMapping("/clearCacheKey/{cacheKey}")
     public AjaxResult clearCacheKey(@PathVariable String cacheKey)
     {
+        cacheKey = requireOwnCacheKey(cacheKey);
         redisTemplate.delete(cacheKey);
         return AjaxResult.success();
     }
@@ -122,5 +129,33 @@ public class CacheController
             redisTemplate.delete(cacheKeys);
         }
         return AjaxResult.success();
+    }
+
+    /**
+     * 租户键检索模式：真实键格式为 sy:{租户码}:{cacheName}*（见 TokenService.getTokenKey），
+     * 租户身份强制携带本企业前缀；平台上下文不限制。
+     */
+    private String scopedKeyPattern(String cacheName)
+    {
+        if (TenantContextHolder.isPlatform())
+        {
+            return cacheName + "*";
+        }
+        return "sy:" + TenantContextHolder.getTenantCode() + ":" + cacheName + "*";
+    }
+
+    /** 校验目标缓存键属于当前租户（平台身份不限制），防止跨企业读取/删除 */
+    private String requireOwnCacheKey(String cacheKey)
+    {
+        if (TenantContextHolder.isPlatform())
+        {
+            return cacheKey;
+        }
+        String prefix = "sy:" + TenantContextHolder.getTenantCode() + ":";
+        if (StringUtils.isEmpty(cacheKey) || !cacheKey.startsWith(prefix))
+        {
+            throw new ServiceException("仅允许访问本企业的缓存键", 403);
+        }
+        return cacheKey;
     }
 }

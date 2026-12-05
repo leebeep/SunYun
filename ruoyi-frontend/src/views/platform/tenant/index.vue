@@ -54,9 +54,10 @@
           <el-tag :type="row.status === '0' ? 'success' : 'danger'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="200" align="center">
+      <el-table-column label="操作" width="250" align="center">
         <template #default="{ row }">
           <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+          <el-button link type="primary" icon="Message" @click="handleMail(row)">邮件</el-button>
           <el-button link :type="row.status === '0' ? 'danger' : 'success'" @click="handleToggleStatus(row)">
             {{ row.status === '0' ? '停用' : '启用' }}
           </el-button>
@@ -112,7 +113,26 @@
         <el-descriptions-item label="镜像库账号密码">{{ credInfo.mirrorDbPassword }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
+        <el-button @click="copyMail(credRow)">复制开通邮件全文</el-button>
         <el-button type="primary" @click="credOpen = false">我已保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 通知邮件预览弹窗（复制后自行粘贴到邮箱发送，系统不直接发信） -->
+    <el-dialog :title="`发往企业【${mailRow.tenantName || ''}】的通知邮件`" v-model="mailOpen" width="640px">
+      <el-alert v-if="!hasPlainCred(mailRow)" type="info" :closable="false"
+        title="初始密码/镜像库密码仅在开通成功时展示一次并暂存于本次浏览器会话；会话外请在正文自行补填。" style="margin-bottom: 10px" />
+      <el-form label-width="70px">
+        <el-form-item label="主题">
+          <el-input v-model="mailSubject" />
+        </el-form-item>
+        <el-form-item label="正文">
+          <el-input v-model="mailBody" type="textarea" :rows="16" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="mailOpen = false">关闭</el-button>
+        <el-button type="primary" icon="DocumentCopy" @click="copyMail(mailRow)">一键复制全文</el-button>
       </template>
     </el-dialog>
 
@@ -165,6 +185,11 @@ const open = ref(false)
 const isEdit = ref(false)
 const credOpen = ref(false)
 const credInfo = ref({})
+const credRow = ref({})
+const mailOpen = ref(false)
+const mailRow = ref({})
+const mailSubject = ref('')
+const mailBody = ref('')
 const formRef = ref(null)
 const schemaMap = ref({})
 const upgradeResultOpen = ref(false)
@@ -266,6 +291,15 @@ function submitForm() {
       getList()
       if (!isEdit.value && res.data) {
         credInfo.value = res.data
+        credRow.value = { ...(res.data.tenant || form.value), mirrorDbName: res.data.mirrorDbName }
+        // 凭证明文仅在开通响应中出现一次，暂存本会话供「邮件」按钮生成完整通知邮件（方案2：刷新后失效退化为占位符）
+        sessionStorage.setItem('sy:tenant-cred:' + credRow.value.tenantCode, JSON.stringify({
+          adminUser: res.data.initAdminUser,
+          adminPwd: res.data.initAdminPassword,
+          mirrorDbName: res.data.mirrorDbName,
+          mirrorDbUser: res.data.mirrorDbUser,
+          mirrorPwd: res.data.mirrorDbPassword
+        }))
         credOpen.value = true
       } else {
         ElMessage.success('操作成功')
@@ -283,6 +317,90 @@ function handleToggleStatus(row) {
       getList()
     })
   })
+}
+
+// ---------- 开通通知邮件 ----------
+function getStoredCred(code) {
+  try { return JSON.parse(sessionStorage.getItem('sy:tenant-cred:' + code) || 'null') } catch (e) { return null }
+}
+
+function hasPlainCred(row) {
+  const c = getStoredCred(row.tenantCode)
+  return !!(c && c.adminPwd)
+}
+
+function buildMail(row) {
+  const cred = getStoredCred(row.tenantCode) || {}
+  const login = location.origin + '/login?tenant=' + row.tenantCode
+  const mirrorDb = row.mirrorDbName || cred.mirrorDbName || ''
+  const subject = `【隼云ERP】保税仓储管理系统开通通知 - ${row.tenantName}`
+  const body = [
+    `${row.tenantName} 您好：`,
+    '',
+    '贵企业的保税仓储维修管理系统账号已开通，请使用以下信息登录：',
+    '',
+    `  登录地址：${login}`,
+    `  管理员账号：${cred.adminUser || 'admin'}`,
+    `  初始密码：${cred.adminPwd || '【开通时已展示一次，请在此填写】'}`,
+    '',
+    '请首次登录后及时修改密码。',
+    '',
+    '海关申报客户端配置信息（由运维交付，共两部分）：',
+    '',
+    '  一、数据库通道（隧道接入包，只需安装一次）',
+    `  在平台生成接入包 br-tunnel-${row.tenantCode}-<日期>.zip 后交付贵司，`,
+    '  包内 config.txt 已含 server（网关地址）/ user（隧道账号）/ port / rport / lport，',
+    '  安装步骤见包内 README.txt（本机 127.0.0.1:3307 出现即通道就绪）。',
+    '',
+    '  二、海关申报客户端数据库配置（通道装好后，在客户端数据库配置里填写）',
+    `  JDBC 地址：jdbc:mysql://localhost:3307/${mirrorDb}`,
+    `  用户名：${cred.mirrorDbUser || 'ct_' + row.tenantCode}`,
+    `  密码：${cred.mirrorPwd || '【开通时已展示一次，如遗失请在平台"海关客户端管理"重置后填写】'}`,
+    '',
+    '如有疑问请联系平台服务人员。',
+    '',
+    '—— 隼云ERP 运营团队',
+    new Date().toLocaleString('zh-CN', { hour12: false })
+  ].join('\n')
+  return { subject, body }
+}
+
+function handleMail(row) {
+  mailRow.value = row
+  const m = buildMail(row)
+  mailSubject.value = m.subject
+  mailBody.value = m.body
+  mailOpen.value = true
+}
+
+function copyMail(row) {
+  // 邮件弹窗内已编辑的正文优先；开通成功弹窗等场景按当前凭证重新生成
+  let text
+  if (mailOpen.value && mailRow.value.tenantCode === row.tenantCode) {
+    text = mailSubject.value + '\n\n' + mailBody.value
+  } else {
+    const m = buildMail(row)
+    text = m.subject + '\n\n' + m.body
+  }
+  copyText(text)
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success('邮件全文已复制，请粘贴到邮箱发送')
+  } catch (e) {
+    // 非安全上下文兜底
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+    ElMessage.success('邮件全文已复制，请粘贴到邮箱发送')
+  }
 }
 
 getList()

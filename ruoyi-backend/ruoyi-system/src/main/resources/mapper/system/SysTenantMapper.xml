@@ -235,4 +235,17 @@
         order by log_id desc
         limit 200
     </select>
+
+    <select id="selectPlatformConfigValue" parameterType="String" resultType="String">
+        select config_value
+        from sy_platform.sys_platform_config
+        where config_key = #{configKey}
+        limit 1
+    </select>
+
+    <update id="upsertPlatformConfig">
+        insert into sy_platform.sys_platform_config (config_key, config_value, update_by)
+        values (#{configKey}, #{configValue}, #{updateBy})
+        on duplicate key update config_value = #{configValue}, update_by = #{updateBy}
+    </update>
 </mapper>

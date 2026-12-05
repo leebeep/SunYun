@@ -23,7 +23,7 @@
 ├── sql/                      # 业务库脚本：镜像表(5类报文) + 业务表 + 菜单 + 参数 + 组织机构
 ├── ruoyi-backend/            # 后端（Maven 多模块，业务代码在 ruoyi-admin）
 ├── ruoyi-frontend/           # 前端（业务页面在 src/views/bonded）
-└── docs/                     # 部署手册、升级手册、更新文档、开发铁律、manual（企业 SOP）、archive（历史资料）
+└── docs/                     # manual（企业 SOP + 实拍截图）、prototype（原型）、SaaS多租户升级方案
 ```
 
 ## 快速开始
@@ -44,13 +44,13 @@
 
 > 首页区分身份：平台管理员看到全平台运营看板（租户数、用户数、单量趋势、海关客户端状态）；企业账号首页顶部展示本企业信息核实卡（企业名称、统一社会信用代码、海关企业代码、有效期等），请核对其与开户资料一致。
 
-云服务器（阿里云/腾讯云）生产部署：**[docs/部署手册.md](docs/部署手册.md)**（含云资源选购参数与单机部署命令），发版与回滚见 **[docs/升级手册.md](docs/升级手册.md)**，或一键升级脚本 `deploy/deploy.sh`。版本变更见 **[docs/更新文档.md](docs/更新文档.md)**，开工前必读 **[docs/开发铁律.md](docs/开发铁律.md)**。
+云服务器（阿里云/腾讯云）生产部署：使用一键部署脚本 **`deploy/deploy.sh`**（自动执行前端 `build:prod` 并 rsync 同步 `dist/`），配套配置在 `deploy/` 目录（`docker-compose.prod.yml`、`nginx-bonded.conf`、`bonded-backend.service`、数据库备份/恢复脚本）。跨租户数据升级见 **[docs/SaaS多租户升级方案.md](docs/SaaS多租户升级方案.md)**。
 
 ## 文档索引
 
 | 文档 | 内容 |
 |---|---|
-| [docs/部署手册.md](docs/部署手册.md) | 云服务器生产部署与代运维：选购参数、安全组、Docker、systemd、Nginx、HTTPS、加密隧道、备份 |
-| [docs/升级手册.md](docs/升级手册.md) | 已上线栈的发版与回滚：升级分类矩阵、增量 SQL、灰度批次、回滚对照 |
-| [docs/archive/海关客户端联调与运维手册.md](docs/archive/海关客户端联调与运维手册.md) | 海关客户端链路与故障排障（归档） |
 | [docs/manual/企业-系统使用SOP.md](docs/manual/企业-系统使用SOP.md) | 企业侧操作教程：跟一票保税维修业务走完八步（备案→入库→工单→发料→收料→出库→回执→库存结清），含开账号准备、每步系统实拍截图与自检点，附参数、导入导出、异常速查 |
+| [docs/manual/企业-海关客户端机接入指南.md](docs/manual/企业-海关客户端机接入指南.md) | 海关客户端传输程序的安装与回写配置 |
+| [docs/SaaS多租户升级方案.md](docs/SaaS多租户升级方案.md) | 单租户到 SaaS 多租户的架构升级方案（含租户库拆分与迁移脚本说明） |
+| [docs/prototype/平台企业数据查看原型.html](docs/prototype/平台企业数据查看原型.html) | 平台运营后台的静态交互原型 |

@@ -134,7 +134,7 @@ public class SysLoginController
         root.setRedirect("noRedirect");
         root.setComponent("Layout");
         root.setAlwaysShow(true);
-        root.setMeta(new com.ruoyi.system.domain.vo.MetaVo("SaaS平台运营", "system", false, null));
+        root.setMeta(new com.ruoyi.system.domain.vo.MetaVo("平台运营", "system", false, null));
 
         java.util.List<com.ruoyi.system.domain.vo.RouterVo> children = new java.util.ArrayList<>();
 
@@ -153,6 +153,15 @@ public class SysLoginController
         clientMenu.setComponent("platform/client/index");
         clientMenu.setMeta(new com.ruoyi.system.domain.vo.MetaVo("海关客户端管理", "server", false, null));
         children.add(clientMenu);
+
+        // 企业数据查询（方案C：概览 + 下钻，平台跨租户只读查看企业申报数据）
+        com.ruoyi.system.domain.vo.RouterVo entDataMenu = new com.ruoyi.system.domain.vo.RouterVo();
+        entDataMenu.setName("PlatformEntData");
+        entDataMenu.setPath("entdata");
+        entDataMenu.setHidden(false);
+        entDataMenu.setComponent("platform/entdata/index");
+        entDataMenu.setMeta(new com.ruoyi.system.domain.vo.MetaVo("企业数据查询", "eye-open", false, null));
+        children.add(entDataMenu);
 
         root.setChildren(children);
         return java.util.Collections.singletonList(root);

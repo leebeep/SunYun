@@ -34,6 +34,15 @@ export function makeTunnelPackage(tenantId, data) {
   return request({ url: `/platform/client/${tenantId}/tunnel-package`, method: 'post', data })
 }
 
+// 平台默认隧道网关地址（后台配置一次全平台生效），生成包对话框预填用；租户台账值优先
+export function getTunnelDefault() {
+  return request({ url: '/platform/tunnel/default', method: 'get' })
+}
+
+export function saveTunnelDefault(data) {
+  return request({ url: '/platform/tunnel/default', method: 'put', data })
+}
+
 // 各租户业务库/镜像库当前结构版本与待升级脚本数（只读）
 export function schemaStatus() {
   return request({ url: '/platform/schema/status', method: 'get' })

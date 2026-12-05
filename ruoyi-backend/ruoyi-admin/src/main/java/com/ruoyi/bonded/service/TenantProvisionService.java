@@ -61,6 +61,9 @@ public class TenantProvisionService
 
     private static final String MIRROR_INIT_SCRIPT = "sql/br_mirror_schema.sql";
 
+    /** 平台参数键：隧道网关平台默认地址（sys_platform_config，后台台账页可配） */
+    private static final String CONFIG_TUNNEL_HOST = "platform.tunnel.host";
+
     @Autowired
     private SysTenantMapper sysTenantMapper;
 
@@ -227,6 +230,30 @@ public class TenantProvisionService
                 "更新状态=" + req.getStatus() + ", maxUsers=" + req.getMaxUsers(), "0", "");
     }
 
+    /** 平台默认隧道网关地址：平台参数表（后台可改）→ 环境变量 SYYN_TUNNEL_HOST */
+    public String getPlatformTunnelHost()
+    {
+        String v = sysTenantMapper.selectPlatformConfigValue(CONFIG_TUNNEL_HOST);
+        if (StringUtils.isEmpty(v))
+        {
+            v = System.getenv("SYYN_TUNNEL_HOST");
+        }
+        return StringUtils.trimToEmpty(v);
+    }
+
+    /** 后台配置平台默认隧道网关地址（一次配置全平台生效；清空则回退环境变量） */
+    public void savePlatformTunnelHost(String host)
+    {
+        String v = StringUtils.trimToEmpty(host);
+        if (StringUtils.isNotEmpty(v) && !v.matches("^[A-Za-z0-9.\\-]+(:\\d{1,5})?$"))
+        {
+            throw new ServiceException("网关地址格式不正确：域名或IP，可带端口，如 saas.sunyunerp.com");
+        }
+        sysTenantMapper.upsertPlatformConfig(CONFIG_TUNNEL_HOST, v, SecurityUtils.getUsername());
+        recordLog(SecurityUtils.getUsername(), "*", "SET_TUNNEL_HOST",
+                "平台默认网关地址=" + (StringUtils.isEmpty(v) ? "（清空）" : v), "0", "");
+    }
+
     public List<SysTenantCustomsClient> listClients(String tenantCode)
     {
         return sysTenantMapper.selectClientList(tenantCode);
@@ -297,10 +324,15 @@ public class TenantProvisionService
         }
         SysTenant tenant = sysTenantMapper.selectById(tenantId);
         String ent = client.getTenantCode();
+        // 网关地址兜底顺序：请求参数 → 租户台账 → 平台参数（后台配置，见 getPlatformTunnelHost）
         String host = StringUtils.isNotEmpty(server) ? server.trim() : StringUtils.trimToEmpty(client.getTunnelHost());
         if (StringUtils.isEmpty(host))
         {
-            throw new ServiceException("请先填写隧道网关地址（服务器 EIP 或域名）");
+            host = getPlatformTunnelHost();
+        }
+        if (StringUtils.isEmpty(host))
+        {
+            throw new ServiceException("隧道网关地址未配置：请在台账页【平台默认网关】配置一次，或在租户台账单独填写");
         }
         int sportV = sport != null ? sport : (client.getTunnelPort() != null ? client.getTunnelPort() : 22);
         int rportV = rport != null ? rport : 3307;

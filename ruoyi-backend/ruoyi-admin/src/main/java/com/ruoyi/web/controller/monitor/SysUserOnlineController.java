@@ -19,13 +19,17 @@ import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.common.tenant.TenantContextHolder;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.SysUserOnline;
 import com.ruoyi.system.service.ISysUserOnlineService;
 
 /**
  * 在线用户监控
- * 
+ *
+ * SaaS：真实 Token 键格式为 sy:{租户码}:login_tokens:{uuid}（见 TokenService.getTokenKey），
+ * 列表/强退均按当前租户前缀操作——旧实现用 login_tokens:* 恒匹配不到（页面一直为空）。
+ *
  * @author ruoyi
  */
 @RestController
@@ -38,11 +42,23 @@ public class SysUserOnlineController extends BaseController
     @Autowired
     private RedisCache redisCache;
 
+    /** 当前租户的在线 Token 键前缀：sy:{租户码}:login_tokens: */
+    private String tenantKeyPrefix()
+    {
+        return "sy:" + TenantContextHolder.getTenantCode() + ":" + CacheConstants.LOGIN_TOKEN_KEY;
+    }
+
+    /** 当前租户的在线 Token 键检索模式 */
+    private String tenantKeyPattern()
+    {
+        return tenantKeyPrefix() + "*";
+    }
+
     @PreAuthorize("@ss.hasPermi('monitor:online:list')")
     @GetMapping("/list")
     public TableDataInfo list(String ipaddr, String userName)
     {
-        Collection<String> keys = redisCache.keys(CacheConstants.LOGIN_TOKEN_KEY + "*");
+        Collection<String> keys = redisCache.keys(tenantKeyPattern());
         List<SysUserOnline> userOnlineList = new ArrayList<SysUserOnline>();
         for (String key : keys)
         {
@@ -77,7 +93,7 @@ public class SysUserOnlineController extends BaseController
     @DeleteMapping("/{tokenId}")
     public AjaxResult forceLogout(@PathVariable String tokenId)
     {
-        redisCache.deleteObject(CacheConstants.LOGIN_TOKEN_KEY + tokenId);
+        redisCache.deleteObject(tenantKeyPrefix() + tokenId);
         return success();
     }
 }

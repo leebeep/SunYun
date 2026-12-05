@@ -57,3 +57,6 @@ $RECYCLE.BIN/
 deploy/backup.conf
 # 隧道一键包产物：zip 内含私钥，绝不入库
 deploy/tunnel/dist/
+
+# ZCode 本地会话/配置目录
+.zcode/
